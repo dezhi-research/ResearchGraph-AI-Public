@@ -90,7 +90,10 @@ researchgraph dashboard --with-abstracts --open
 
 The optional flag reads `data/researchgraph.sqlite3` in read-only mode. The run, arXiv ID, version and title must match the saved recommendation. Omit it to use JSON reports alone. Neither mode calls a model. Paper details display existing AI claims with visible report citations. Review the original text before relying on them.
 
-- **研究图谱** shows up to 12 frequently matched keywords in your deduplicated library. Select a keyword to filter or a paper to explore up to six neighbors. Shared keywords, shared topics and score determine the order. The graph does not infer citations or field-wide popularity.
+- **研究图谱** opens from navigation or paper details. Drag nodes, pan, zoom or reset. Click an author name, topic or matched keyword to browse papers. Use the page buttons to cycle through groups of seven labels on each side.
+- Choose up to six neighbors ranked by shared keywords, then shared topics and recommendation score, or switch to exact author-name overlap ranked by shared names and score. Names may refer to different people. Edges do not imply citations.
+- The top 12 terms count unique papers by latest recommendation. The seven days ending on the newest report count distinct paper IDs per term per UTC day. A dash marks missing reports and an asterisk flags partial coverage. These trends describe this library only.
+- **导出全库图谱** saves the deduplicated library as JSON with `schema`, `demo`, `nodes` and `edges`. The file contains IDs, titles, versions, recommendation dates, author names, topics and keywords. Notes, saves, abstracts and model output stay out. Review research interests before sharing.
 - **导出清单** saves every page of the current results or bookmarks as UTF-8 CSV. Keep this file private. Abstracts and model outputs are excluded.
 
 ## Track your own topic

@@ -50,11 +50,23 @@
 <section id="daily" hidden><label class="select"><i data-icon="calendar"></i><select id="edition" aria-label="选择日报"></select></label><section id="brief" class="panel"></section></section>
 <section id="graph" hidden>
 <div class="research-grid">
-<section class="panel hot"><h2>研究热点</h2><p>去重论文中命中该词的篇数</p><div id="hotspots"></div></section>
-<section class="panel relations"><div class="spread"><h2>论文关联</h2><span id="relationCount"></span></div>
+<section class="panel relations">
+<div class="spread"><h2>论文关联</h2><button class="outline" id="exportGraph" title="导出全部去重论文、署名、主题、关键词和关系，不含笔记"><i data-icon="download"></i>导出全库图谱 · JSON</button></div>
 <label class="select"><i data-icon="file"></i><select aria-label="中心论文" id="focus"></select></label>
-<div id="network"></div><div id="neighbors"></div>
-</section></div></section>
+<div id="canvasWrap">
+<div class="graph-tools">
+<label class="graph-switch"><select id="relationMode" aria-label="关联方式"><option value="similar">相似论文</option><option value="author">同名作者</option></select></label>
+<div class="actions"><button id="zoomOut" class="outline" aria-label="缩小">−</button><span id="zoomLevel" aria-live="polite"></span><button id="zoomIn" class="outline" aria-label="放大">＋</button><button id="resetGraph" class="outline">复位</button></div>
+</div>
+<div id="network" role="group" aria-label="论文关系图"></div>
+<div class="pager"><button id="moreAuthors" class="outline" hidden></button><button id="moreTags" class="outline" hidden></button></div>
+<div class="map-key"><span class="author">署名</span><span class="topic">主题</span><span class="keyword">关键词</span>点击查看详情，拖动节点或平移画布</div>
+</div>
+<div id="method"></div><div id="relationCount" aria-live="polite"></div><div id="neighbors"></div>
+</section>
+<section class="panel hot"><h2>研究热点</h2><p>全库命中篇数 · 点击筛选论文</p>
+<p id="weekLabel"></p><p>近七日每天去重，柱高按各词峰值缩放。– 表示无日报，* 表示日报不完整。</p><div id="hotspots"></div></section>
+</div></section>
 <noscript>请在浏览器中启用 JavaScript 以查看本地论文库。</noscript>
 </main>
 <footer class="wrap"><span>ResearchGraph AI</span><span>离线快照 · 仅保存在本机</span></footer>

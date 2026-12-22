@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.1.0.dev22
+
+- Added a local graph of papers, author names, topics and matched keywords, with draggable nodes, zoom, recentering and a full-library JSON export.
+- Added author-name browsing and seven-day keyword counts that distinguish missing reports from zero matches.
+
 ### 0.1.0.dev21
 
 - Added a loopback-only workbench with editable research profiles, one-run confirmation for collection and optional model analysis, and a Windows launcher.

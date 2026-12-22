@@ -123,7 +123,7 @@ function trend() {
   $("chart").append(chart,labels);
 }
 trend();
-let page="all", index=0, exactTerm="";
+let page=!live&&seed.view==="graph"?"graph":"all", index=0, exactTerm="";
 const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
@@ -139,6 +139,8 @@ $("help").onclick=()=>modal("使用说明",
   el("p",null,"在你的项目配置所在目录运行以下命令，再打开生成的页面。虚构演示不会混入真实数据。"),
   el("code",null,live?"researchgraph studio --open":"researchgraph dashboard --open"),
   el("p",null,live?"在研究设置中管理方向与模型。确认采集后才会发送检索请求。每次运行默认关闭模型分析。":"若有配套数据库，可添加 --with-abstracts。研究图谱按共同关键词数、共同主题数和得分选出最多 6 篇关联论文。点击热点词即可筛选。"),
+  el("h3",null,"研究图谱"),
+  el("p",null,"选择中心论文或从论文详情进入。可按相似内容或同名作者浏览，点击署名、主题和关键词查找其他论文。图谱 JSON 包含全库标题、署名、研究主题和匹配词，分享前请检查隐私。"),
   el("h3",null,"收藏与隐私"),
   el("p",null,live?"笔记、收藏与偏好保存在项目 data 目录。请勿分享工作台链接。只有确认采集或点击外部链接才会联网。":"收藏仅保存于当前浏览器和文件位置。移动文件、清除浏览数据或使用隐私窗口可能丢失收藏。网页包含本地研究内容，请勿公开上传。点击论文详情中的原文链接才会访问 arXiv。"));
 function detail(p) {
@@ -147,6 +149,9 @@ function detail(p) {
     el("h3",null,"推荐得分  "+p.score.toFixed(4)),el("p",null,p.reason),
     el("h3",null,"主题关联"), el("p",null,p.relevance)];
   nodes.splice(3,0,readingEditor(p),...analysisNodes(p));
+  const explore=button("在图谱中查看最新收录版本","outline open-graph",()=>refocusGraph(p.paper_id));
+  explore.prepend(icon("graph"));
+  nodes.push(explore);
   if (p.questions.length) nodes.push(el("h3",null,"阅读问题"),...p.questions.map(q=>el("p",null,q)));
   if (p.url) {
     const a=el("a",null,"在 arXiv 阅读原文 ↗");
@@ -243,7 +248,7 @@ function render() {
   if(welcome) return;
   if(page==="daily") return daily();
   if(page==="graph") {
-    $("subtitle").textContent="展示本地推荐论文之间的共同关键词和研究主题。连线不代表引用关系。";
+    $("subtitle").textContent="探索论文、作者署名、主题和关键词。连线不代表引用关系。";
     return researchGraph();
   }
   const q=$("search").value.trim().toLowerCase(), topic=$("topic").value;

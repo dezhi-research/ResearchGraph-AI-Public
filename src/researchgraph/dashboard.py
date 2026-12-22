@@ -225,7 +225,7 @@ def render_page(data: dict, *, live: bool = False) -> str:
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
     script = "\n".join(
         assets.joinpath(name).read_text(encoding="utf-8")
-        for name in ("library.js", "studio.js", "app.js")
+        for name in ("library.js", "graph.js", "canvas.js", "studio.js", "app.js")
     )
     script = (
         "(async () => {\n"
@@ -234,7 +234,8 @@ def render_page(data: dict, *, live: bool = False) -> str:
         "notice.hidden=false;notice.textContent='无法载入工作台，请重新打开启动链接。';});"
     )
     style = "\n".join(
-        assets.joinpath(n).read_text(encoding="utf-8") for n in ("app.css", "studio.css")
+        assets.joinpath(n).read_text(encoding="utf-8")
+        for n in ("app.css", "studio.css", "graph.css")
     )
     if live:
         template = template.replace(
