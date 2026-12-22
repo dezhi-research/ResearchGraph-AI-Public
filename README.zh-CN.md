@@ -42,6 +42,28 @@ py -3 -m venv .venv
 
 在 VS Code 打开 `.verify/sample-cn/brief.md`，按 `Ctrl+Shift+V` 预览。旁边的 `brief.json` 可供程序读取。演示使用临时数据库，不读取私人配置，不联网。重跑时换一个新目录名即可。Linux 用户可以使用[英文版安装命令](README.md#try-it-offline)，在演示命令末尾加 `--language zh-CN`。
 
+## 启动科研工作台
+
+安装完成后，在 Windows 文件资源管理器中双击项目根目录的 [start-studio.cmd](start-studio.cmd)。使用时保留终端窗口，结束时在终端按 `Ctrl+C`。也可以在 VS Code 的 PowerShell 终端选择以下一条命令。
+
+```powershell
+# 真实工作台。打开页面不会采集或调用模型
+.\.venv\Scripts\researchgraph.exe studio --open
+
+# 演示工作台。仅显示虚构论文，禁用联网采集与模型请求
+.\.venv\Scripts\researchgraph.exe studio --demo --open
+
+# 接入已有项目的日报和数据库
+.\.venv\Scripts\researchgraph.exe studio --config .verify/demo/researchgraph.yaml --open
+```
+
+1. 在「研究设置」增删方向，设置核心与辅助主题、关键词、分类、权重、回溯天数、推荐阈值和语言。关键词按行或逗号分隔。首次读取已有 YAML 或默认模板，之后使用保存在工作台中的偏好，不改写 YAML。自定义组合或权重引用的关键词仍须保留。
+2. 点击「采集与日报」核对关键词、分类和时间窗口。确认后向 arXiv 请求数据，完成排序和双格式日报。每次默认关闭模型，即使 CLI 的 YAML 允许分析。运行中不要重复提交。若断开连接，先刷新查看实际结果。
+3. 如需 AI，请在启动前配置所选服务商对应的 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY` 进程环境变量，重启工作台后在本次确认框主动勾选。只使用已支持的官方接口。论文标题、摘要、研究兴趣和语言会发送给提供商，可能产生费用。每批最多 1 至 5 篇，默认 1 篇。每篇输入预算 8192、输出上限 1500 tokens，模型不自动重试。预算估算不保证实际费用。请勿在页面、YAML 或笔记中输入密钥。
+4. 点击论文标题，选择「未读」「在读」「已读」，写下个人笔记并保存。可搜索笔记、按进度筛选、收藏论文。右上角月亮按钮切换深色模式。
+
+服务只监听 `127.0.0.1`。不带 `--open` 时终端会打印专用链接，请勿分享。工作台从已有日报读取推荐记录，若本地配套数据库可用则匹配摘要。偏好、笔记、收藏、主题模式保存在 `data/studio.sqlite3`，演示模式使用独立的 `data/studio-demo.sqlite3`。下方静态网页没有采集入口，收藏与笔记仅保存在当前浏览器中，和工作台互相独立。
+
 ## 打开本地论文库
 
 在 VS Code 终端运行以下命令，先用 7 天虚构日报体验。无需配置密钥或启动服务器。

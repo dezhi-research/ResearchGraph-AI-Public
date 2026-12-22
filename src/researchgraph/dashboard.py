@@ -205,15 +205,43 @@ def write_dashboard(
         with folder.open("rb") as current:
             if current.read(len(_MARK)) != _MARK.encode():
                 raise FileExistsError("Unrelated file")
+    key = hashlib.sha256(str(folder).encode()).hexdigest()[:24]
+    html = render_page(dict(batches=batches, skipped=skipped, demo=demo, key=key))
+    reports.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=reports, delete=False) as temp:
+        tmp = Path(temp.name)
+        try:
+            temp.write(html.encode())
+            temp.close()
+            os.replace(tmp, folder)
+        finally:
+            temp.close()
+            tmp.unlink(missing_ok=True)
+    return folder, len(batches), skipped
+
+
+def render_page(data: dict, *, live: bool = False) -> str:
     assets = files("researchgraph").joinpath("web")
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
     script = "\n".join(
-        assets.joinpath(name).read_text(encoding="utf-8") for name in ("library.js", "app.js")
+        assets.joinpath(name).read_text(encoding="utf-8")
+        for name in ("library.js", "studio.js", "app.js")
     )
-    style = assets.joinpath("app.css").read_text(encoding="utf-8")
-    key = hashlib.sha256(str(folder).encode()).hexdigest()[:24]
+    script = (
+        "(async () => {\n"
+        + script
+        + "\n})().catch(()=>{const notice=document.getElementById('notice');"
+        "notice.hidden=false;notice.textContent='无法载入工作台，请重新打开启动链接。';});"
+    )
+    style = "\n".join(
+        assets.joinpath(n).read_text(encoding="utf-8") for n in ("app.css", "studio.css")
+    )
+    if live:
+        template = template.replace(
+            "default-src 'none';", "default-src 'none'; connect-src 'self';"
+        )
     payload = json.dumps(
-        dict(batches=batches, skipped=skipped, demo=demo, key=key),
+        data,
         ensure_ascii=True,
         allow_nan=False,
         separators=(",", ":"),
@@ -227,14 +255,4 @@ def write_dashboard(
         .replace("@@SCRIPT@@", script)
         .replace("@@DATA@@", payload)
     )
-    reports.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=reports, delete=False) as temp:
-        tmp = Path(temp.name)
-        try:
-            temp.write(html.encode())
-            temp.close()
-            os.replace(tmp, folder)
-        finally:
-            temp.close()
-            tmp.unlink(missing_ok=True)
-    return folder, len(batches), skipped
+    return html

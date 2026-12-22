@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.1.0.dev21
+
+- Added a loopback-only workbench with editable research profiles, one-run confirmation for collection and optional model analysis, and a Windows launcher.
+- Added private reading status, notes, progress filters and dark mode. Static snapshots and the workbench use separate storage.
+- Added offline tests for the local session, duplicate submission protection, profile isolation and mocked report generation.
+
 ### 0.1.0.dev20
 
 - Added optional read-only abstract matching and expandable citations from saved analyses.

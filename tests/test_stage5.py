@@ -233,6 +233,40 @@ def test_dashboard_uses_only_frozen_abstracts(lab, mismatch):
     assert len(lab.requests) == calls and lab.models == []
 
 
+@pytest.mark.parametrize("ai", [False, True])
+def test_studio_publishes_with_offline_sources(lab, monkeypatch, ai):
+    from researchgraph.studio import Studio
+
+    lab.init(enabled=True)
+    monkeypatch.setenv("OPENAI_API_KEY", SECRET)
+    with ArxivCollector(
+        transport=httpx.MockTransport(lab.atom), clock=lambda: NOW
+    ) as collector:
+
+        def offline(root, repo, cfg):
+            assert cfg.llm.enabled is ai
+            assert cfg.llm.max_retries == 0
+            model = ChatCompletions(cfg.llm, transport=httpx.MockTransport(lab.model))
+            return Pipeline(
+                root, repo, cfg, collector=collector, provider=model, clock=lambda: NOW
+            )
+
+        app = Studio(lab.cfg, pipeline=offline)
+        profile = app.state()["profile"]
+        profile["model"] = "gpt-4.1-mini"
+        app.dispatch(dict(op="profile", ticket=app.ticket, value=profile))
+        outcome = app.dispatch(
+            dict(op="run", ticket=app.ticket, confirm="arxiv+model" if ai else "arxiv")
+        )
+        (batch,) = app.state()["batches"]
+        assert batch["id"] == outcome["id"]
+        assert batch["items"][0]["abstract"] == ABSTRACT
+        assert batch["items"][0]["analysis_state"] == ("success" if ai else "disabled")
+        assert len(lab.requests) == 1 and len(lab.models) == int(ai)
+        assert SECRET not in json.dumps(app.state())
+        assert (lab.folder(outcome["id"]) / "report.md").exists()
+
+
 def test_init_missing_invalid(lab, capsys):
     assert main(["run"]) == 2
     assert "researchgraph init" in capsys.readouterr().err

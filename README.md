@@ -50,6 +50,23 @@ python3 -m venv .venv
 
 Open `.verify/sample/brief.md` or `brief.json` in the same folder. For Chinese, run the demo again with a fresh path and `--language zh-CN`. Every run has its own ID.
 
+## Start the local workbench
+
+On Windows, double-click [start-studio.cmd](start-studio.cmd) after installing the project in the repository's `.venv`. In an activated environment on any supported platform, run one command.
+
+```sh
+researchgraph studio --open
+```
+
+Use `researchgraph studio --demo --open` to explore fictional papers with all network runs disabled. Use `--config path/to/researchgraph.yaml` for an existing project. The UI is in Chinese. Keep the terminal open and stop the service with Ctrl+C. Without `--open` the terminal prints a private session link. Keep it on this device.
+
+1. **研究设置** edits topics, keywords, weights, filters, language, provider model and the paper limit. Initial research settings come from YAML or the bundled defaults. Edits stay in the workbench and leave YAML unchanged.
+2. **采集与日报** previews what will be sent to arXiv. Each confirmed run collects, ranks and publishes a Markdown/JSON brief. A normal run keeps the model off, even if your CLI configuration enabled it.
+3. Optional AI analysis requires explicit opt-in for each run. It uses only supported official endpoints and reads the corresponding API key from the server process environment. Titles, abstracts, research interests and language go to the selected provider and may incur charges. The workbench limits each run to 1–5 papers, 8,192 input and 1,500 output tokens per paper, with no model retries. These are estimates, not billing guarantees.
+4. Select a paper to save a note and mark it unread, reading or read. Search includes note text. Filter by reading status or notes. The moon button toggles dark mode.
+
+The service binds only to `127.0.0.1`. Saved profiles, bookmarks, reading state, theme and notes stay in `data/studio.sqlite3`. The demo uses `data/studio-demo.sqlite3`. The workbench reads published reports and corresponding abstracts locally. Do not share session links, databases or personal reports. Static dashboard files keep separate browser-local preferences.
+
 ## Browse a local dashboard
 
 After installation, run the following in your activated environment. The dashboard interface is in Chinese. The demo uses seven days of fictional briefs and needs no credentials.

@@ -46,6 +46,7 @@ def _arguments(argv):
     )
     actions = parser.add_subparsers(required=True, dest="command")
     for name, help_text in {
+        "studio": "Launch a private, loopback-only reading workspace.",
         "dashboard": "Build a local HTML library from saved reports. No network calls.",
         "init": "Create a local UTF-8 configuration without overwriting it.",
         "fetch": "Fetch arXiv records over the network into a new batch.",
@@ -63,7 +64,17 @@ def _arguments(argv):
             default=Path("researchgraph.yaml"),
             help="YAML file relative to cwd (default researchgraph.yaml)",
         )
-        if name == "dashboard":
+        if name == "studio":
+            sub.add_argument(
+                "--demo",
+                action="store_true",
+                help="Only fictional papers. Network runs disabled.",
+            )
+            sub.add_argument("--open", action="store_true", help="Launch the local page.")
+            sub.add_argument(
+                "--port", type=int, default=0, help="Local port, default automatic."
+            )
+        elif name == "dashboard":
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument("--demo", action="store_true", help="Use fictional data only.")
             mode.add_argument(
@@ -131,6 +142,17 @@ def main(
         _warn(f'Next: researchgraph {action} --config "{args.config}"{suffix}')
 
     try:
+        if command == "studio":
+            from .local_server import serve
+
+            if not 0 <= args.port <= 65535:
+                _warn("Invalid port. Choose a value from 0 to 65535.")
+                return 2
+            try:
+                return serve(config, demo=args.demo, port=args.port, launch=args.open)
+            except (ValueError, OSError):
+                _warn("Studio unavailable. Check configuration, local directory and port.")
+                return 1
         if command == "dashboard":
             import sqlite3
             import webbrowser

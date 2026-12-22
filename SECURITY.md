@@ -8,6 +8,10 @@ If you find a way to expose credentials, leak a private query, bypass model budg
 
 The project is in development. Please check the latest main branch when it is safe to do so. Reports and logs can reveal research topics even after credential redaction.
 
+## Local workbench
+
+Launch the studio only on a trusted computer. Keep the private launch link out of screenshots and logs. Closing a tab does not stop the local process. Stop it with Ctrl+C in its terminal. The browser receives model readiness flags, never environment credentials. Treat notes, local settings and reports as private data.
+
 ## 中文
 
 发现泄密、预算绕过、文件覆盖等问题时，请先撤销可能泄露的密钥。优先通过仓库 Security 页面私下报告。若没有私下报告入口，请仅在 Issue 中请求私下联系，勿公开漏洞细节。用虚构数据复现，移除账号、密钥、本机路径、原始请求和真实研究兴趣。

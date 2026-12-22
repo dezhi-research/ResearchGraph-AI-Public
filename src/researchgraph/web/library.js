@@ -88,6 +88,7 @@ function researchGraph() {
     const b=button("","term",()=>{
       page="all";
       exactTerm=term;
+      $("progress").value="";
       $("search").value=term;
       $("topic").value="";
       index=0;

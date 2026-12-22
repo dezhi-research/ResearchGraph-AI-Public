@@ -1,6 +1,6 @@
 # ResearchGraph AI · V0.1 架构提案
 
-**当前实现**　开发版本 `0.1.0.dev20`。本地阅读界面由 `dashboard.py` 和包内静态资源生成。它从已发布的 report.json 提取展示字段，不触发采集和模型调用。仅当指定 `--with-abstracts` 时，`insights.py` 以只读连接按冻结批次关联摘要。CLI 在本地编排采集、排名、可选分析和双格式报告。Pipeline 成功发布后返回最终冻结批次和经过双文件核验的报告数据。离线测试使用模拟 HTTP。真实采集、模型样本和 GitHub Actions 的验证范围见[发布验收](release.md)。后文保留各阶段设计背景。
+**当前实现**　开发版本 `0.1.0.dev21`。工作台由 `local_server.py` 提供本机网页，`studio.py` 管理工作台偏好和每次运行的确认，复用 Pipeline。`studio.sqlite3` 与论文库分离，原数据库结构未改变。静态网页仍可独立生成。本地阅读界面由 `dashboard.py` 和包内静态资源生成。它从已发布的 report.json 提取展示字段，不触发采集和模型调用。仅当指定 `--with-abstracts` 时，`insights.py` 以只读连接按冻结批次关联摘要。CLI 在本地编排采集、排名、可选分析和双格式报告。Pipeline 成功发布后返回最终冻结批次和经过双文件核验的报告数据。离线测试使用模拟 HTTP。真实采集、模型样本和 GitHub Actions 的验证范围见[发布验收](release.md)。后文保留各阶段设计背景。
 
 [竞品调研](competitive_analysis.md) · [数据模型](database.md) · [接口与算法](interfaces.md) · [路线图、风险和验收](roadmap.md) · [开发日志](development_log.md)
 
