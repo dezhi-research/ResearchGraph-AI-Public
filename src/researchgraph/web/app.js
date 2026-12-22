@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 const data = JSON.parse($("payload").textContent);
 const paths = {
+  graph:"M5 5h4v4H5zM16 3h4v4h-4zM10 16h4v4h-4zM9 7l7-2M7 9l5 7m6-9-6 9",
+  download:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   library:"M4 4v16M9 4v16M14 5l5 15M2 20h9",
   bookmark:"M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
   calendar:"M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2",
@@ -114,7 +116,7 @@ function trend() {
   $("chart").append(chart,labels);
 }
 trend();
-let page="all", index=0;
+let page="all", index=0, exactTerm="";
 const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
@@ -125,10 +127,11 @@ function modal(title,...children) {
 $("close").onclick=()=>$("dialog").close();
 $("help").onclick=()=>modal("使用说明",
   el("h2",null,"本地论文库"),
-  el("p",null,"按最新收录批次合并相同 arXiv 编号。搜索涵盖标题、作者、主题和评分理由。趋势按每天的推荐论文去重，短横线表示当天没有日报。"),
+  el("p",null,"按最新收录批次合并相同 arXiv 编号。搜索涵盖标题、作者、主题、评分理由和已载入的摘要。导出清单包含当前筛选的所有页。趋势按每天的推荐论文去重，短横线表示当天没有日报。"),
   el("h3",null,"更新数据"),
   el("p",null,"在你的项目配置所在目录运行以下命令，再打开生成的页面。虚构演示不会混入真实数据。"),
   el("code",null,"researchgraph dashboard --open"),
+  el("p",null,"若有配套数据库，可添加 --with-abstracts。研究图谱按共同关键词数、共同主题数和得分选出最多 6 篇关联论文。点击热点词即可筛选。"),
   el("h3",null,"收藏与隐私"),
   el("p",null,"收藏仅保存于当前浏览器和文件位置。移动文件、清除浏览数据或使用隐私窗口可能丢失收藏。网页包含本地研究内容，请勿公开上传。点击论文详情中的原文链接才会访问 arXiv。"));
 function detail(p) {
@@ -136,6 +139,7 @@ function detail(p) {
     el("p",null,p.paper_id+(p.version_no?" v"+p.version_no:"")+" · "+p.day+" 收录"),
     el("h3",null,"推荐得分  "+p.score.toFixed(4)),el("p",null,p.reason),
     el("h3",null,"主题关联"), el("p",null,p.relevance)];
+  nodes.splice(3,0,...analysisNodes(p));
   if (p.questions.length) nodes.push(el("h3",null,"阅读问题"),...p.questions.map(q=>el("p",null,q)));
   if (p.url) {
     const a=el("a",null,"在 arXiv 阅读原文 ↗");
@@ -172,6 +176,8 @@ function row(p) {
     if(part) meta.append(el("span",null,part));
   }
   for(const t of p.topics) tags.append(el("span","tag",t));
+  if(p.claims.length) tags.append(el("span","tag ai","AI 引文 · "+p.claims.length+" 条"));
+  if(p.abstract) tags.append(el("span","tag local","含摘要"));
   info.append(button(p.title,"paper",()=>detail(p)),meta,tags);
   const score=el("div","score",p.score.toFixed(2));
   score.append(el("small",null,"相关度"));
@@ -194,11 +200,12 @@ function daily() {
   if(!batch.items.length) $("brief").append(el("div","empty","本批次无推荐论文。"));
 }
 function clearFilters() {
+  exactTerm="";
   $("topic").value=""; $("search").value=""; index=0; render();
 }
 function render() {
   updateCount();
-  const titles={all:"论文库",saved:"我的收藏",daily:"科研日报"};
+  const titles={all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱"};
   $("title").textContent=titles[page];
   document.title=titles[page]+" · ResearchGraph AI";
   for(const b of document.querySelectorAll("[data-page]")) {
@@ -206,7 +213,8 @@ function render() {
     else b.removeAttribute("aria-current");
   }
   $("overview").hidden=page!=="all" || !batches.length;
-  $("library").hidden=page==="daily";
+  $("graph").hidden=page!=="graph";
+  $("library").hidden=page==="daily"||page==="graph";
   $("daily").hidden=page!=="daily";
   $("latest").hidden=page==="daily"||!batches.length;
   $("subtitle").textContent=page==="daily"?"按批次查看推荐清单，时间以 UTC 为准。":
@@ -214,13 +222,22 @@ function render() {
     batches.length?"最近收录于 "+batches[0].time.slice(0,10)+"  ·  相同论文仅展示最近一次推荐":
     "当前目录暂无日报。";
   if(page==="daily") return daily();
+  if(page==="graph") {
+    $("subtitle").textContent="展示本地推荐论文之间的共同关键词和研究主题。连线不代表引用关系。";
+    return researchGraph();
+  }
   const q=$("search").value.trim().toLowerCase(), topic=$("topic").value;
   const result=papers.filter(p=>(page==="all"||saved.has(p.paper_id))&&(!topic||p.topics.includes(topic))&&
-    [p.title,p.paper_id,p.reason,...p.authors,...p.topics].join(" ").toLowerCase().includes(q));
+    (exactTerm?p.keywords.includes(exactTerm):
+    [p.title,p.paper_id,p.reason,p.abstract,...p.authors,...p.topics,...p.keywords]
+      .join(" ").toLowerCase().includes(q)));
   if($("order").value==="score") result.sort((a,b)=>b.score-a.score);
   if($("order").value==="title") result.sort((a,b)=>a.title.localeCompare(b.title));
   $("count").textContent=(q||topic?"筛选结果":page==="saved"?"已收藏":"全部论文")+" · "+result.length;
   $("clear").hidden=!(q||topic);
+  $("export").disabled=!result.length;
+  $("export").title="导出全部 "+result.length+" 篇筛选结果为 CSV";
+  $("export").onclick=()=>downloadList(result);
   const pages=Math.ceil(result.length/size);
   index=Math.max(0,Math.min(index,pages-1));
   $("rows").replaceChildren(...result.slice(index*size,(index+1)*size).map(row));
@@ -249,5 +266,6 @@ for (const b of document.querySelectorAll("[data-page]")) b.onclick=()=>switchPa
 $("latest").onclick=()=>{$("edition").selectedIndex=0;switchPage("daily");};
 $("edition").onchange=daily;
 $("clear").onclick=clearFilters;
-$("search").oninput=$("topic").onchange=$("order").onchange=()=>{index=0;render();};
+$("search").oninput=()=>{exactTerm="";index=0;render();};
+$("topic").onchange=$("order").onchange=()=>{index=0;render();};
 render();

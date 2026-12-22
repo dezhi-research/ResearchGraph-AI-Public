@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.1.0.dev20
+
+- Added optional read-only abstract matching and expandable citations from saved analyses.
+- Added local keyword counts, an interactive paper graph and filtered CSV export. No new model calls or migrations are required.
+
 ### 0.1.0.dev19
 
 - Added a self-contained Chinese dashboard for browsing local recommendations, filtering by topic, saving browser bookmarks and comparing daily briefs. Includes an offline demo and seven-day trend chart. No database migration or model access is required.

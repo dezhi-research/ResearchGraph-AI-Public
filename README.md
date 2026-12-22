@@ -65,6 +65,17 @@ For your own library, run `researchgraph dashboard --open` beside your existing 
 - Bookmarks use browser storage for the same local file. Clearing browser data, changing profiles or moving the file may lose them.
 - Regenerate after adding reports. Exit 3 indicates skipped report folders. The page is a local snapshot and does not verify the original Markdown/JSON pair. Keep generated HTML private.
 
+### Abstracts, evidence and paper relationships
+
+```sh
+researchgraph dashboard --with-abstracts --open
+```
+
+The optional flag reads `data/researchgraph.sqlite3` in read-only mode. The run, arXiv ID, version and title must match the saved recommendation. Omit it to use JSON reports alone. Neither mode calls a model. Paper details display existing AI claims with visible report citations. Review the original text before relying on them.
+
+- **研究图谱** shows up to 12 frequently matched keywords in your deduplicated library. Select a keyword to filter or a paper to explore up to six neighbors. Shared keywords, shared topics and score determine the order. The graph does not infer citations or field-wide popularity.
+- **导出清单** saves every page of the current results or bookmarks as UTF-8 CSV. Keep this file private. Abstracts and model outputs are excluded.
+
 ## Track your own topic
 
 Activate your environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. You can also invoke the installed executable directly. On Windows it is `.\.venv\Scripts\researchgraph.exe`. On Linux it is `.venv/bin/researchgraph`.

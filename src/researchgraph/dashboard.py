@@ -14,6 +14,8 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, StrictInt
 
+from .insights import attach_abstracts, claims, keywords
+
 _MARK = "<!doctype html><!-- ResearchGraph local dashboard v1 -->"
 _ARXIV = re.compile(r"(?:[0-9]{4}\.[0-9]{4,5}|[a-zA-Z][a-zA-Z0-9.-]{0,63}/[0-9]{7})")
 
@@ -31,9 +33,14 @@ class Paper(BaseModel):
     questions: list[str]
     relevance: str
     paper_url: str | None = None
+    breakdown: dict | None = None
+    analysis_state: str = "not_requested"
+    analysis: dict | None = None
 
     def project(self):
-        item = self.model_dump(mode="json", exclude={"paper_url"})
+        item = self.model_dump(mode="json", exclude={"paper_url", "breakdown", "analysis"})
+        item["keywords"] = keywords(self.breakdown)
+        item["claims"] = claims(self.analysis, self.analysis_state)
         suffix = f"v{self.version_no}" if self.version_no else ""
         expected = f"https://arxiv.org/abs/{self.paper_id}{suffix}"
         if self.paper_url == expected and _ARXIV.fullmatch(self.paper_id):
@@ -133,8 +140,18 @@ def _demo() -> list[dict]:
         for j in range(count):
             idx = (2 * i + j) % len(_CATALOG)
             title, authors, topic = _CATALOG[idx]
+            term = ("temporal graph", "link prediction", "domain shift", "graph learning")[
+                idx % 4
+            ]
+            abstract = f"虚构摘要。该示例围绕{topic}，展示如何追踪关键词 {term}。"
             items.append(
                 dict(
+                    keywords=list(
+                        dict.fromkeys([term, ("graph learning", "transfer learning")[idx % 2]])
+                    ),
+                    abstract=abstract,
+                    analysis_state="disabled",
+                    claims=[],
                     paper_id=f"demo-{idx + 1:02d}",
                     version_no=1,
                     title=title,
@@ -160,12 +177,27 @@ def _demo() -> list[dict]:
     return batches
 
 
-def build_dashboard(root: Path, *, demo: bool = False) -> tuple[Path, int, int]:
+def build_dashboard(
+    root: Path, *, demo: bool = False, with_abstracts: bool = False
+) -> tuple[Path, int, int]:
     root = root.resolve()
     reports = root / "reports"
     if _linked(reports):
         raise ValueError("Linked reports directory")
     batches, skipped = (_demo(), 0) if demo else _read(reports)
+    if with_abstracts:
+        if demo:
+            raise ValueError("Demo cannot read a local database")
+        attach_abstracts(root, batches)
+    return write_dashboard(reports, batches, skipped, demo=demo)
+
+
+def write_dashboard(
+    reports: Path, batches: list[dict], skipped: int, *, demo: bool = False
+) -> tuple[Path, int, int]:
+    """Render already projected snapshots. Never pass raw database rows or model output."""
+    if _linked(reports):
+        raise ValueError("Linked reports directory")
     folder = reports / ("demo.html" if demo else "library.html")
     if _linked(folder):
         raise ValueError("Linked dashboard")
@@ -175,7 +207,9 @@ def build_dashboard(root: Path, *, demo: bool = False) -> tuple[Path, int, int]:
                 raise FileExistsError("Unrelated file")
     assets = files("researchgraph").joinpath("web")
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
-    script = assets.joinpath("app.js").read_text(encoding="utf-8")
+    script = "\n".join(
+        assets.joinpath(name).read_text(encoding="utf-8") for name in ("library.js", "app.js")
+    )
     style = assets.joinpath("app.css").read_text(encoding="utf-8")
     key = hashlib.sha256(str(folder).encode()).hexdigest()[:24]
     payload = json.dumps(

@@ -16,6 +16,8 @@ Use a fresh output directory containing exactly one wheel and one source archive
 
 After editing the package, reinstall it or use `python -m pip install -e ".[dev]"` locally. Cover behavioral changes with offline tests. For model and ranking changes, describe cache compatibility, replay, and how incomplete results appear in both report formats. Record user-visible changes in [CHANGELOG](CHANGELOG.md). See the [release checklist](docs/release.md) for optional network verification. The project uses the [MIT License](LICENSE).
 
+Run `node tests/library.cjs` for the offline keyword, graph ranking and CSV checks. It uses only Node built-ins. Browsing a generated page does not require Node.
+
 ## Where to start
 
 | If you change | Start here | Check |

@@ -206,6 +206,33 @@ def test_dashboard_from_completed_run(lab):
     assert len(lab.requests) == calls and lab.models == []
 
 
+@pytest.mark.parametrize("mismatch", ["none", "version_no", "title", "paper_id", "run_id"])
+def test_dashboard_uses_only_frozen_abstracts(lab, mismatch):
+    lab.init()
+    assert lab.call("run") == 0
+    calls = len(lab.requests)
+    (path,) = (lab.root / "reports").glob("*/*/report.json")
+    db = lab.root / "data/researchgraph.sqlite3"
+    before = db.read_bytes()
+    report = json.loads(path.read_bytes())
+    if mismatch == "run_id":
+        report["run_id"] = str(UUID(int=100))
+        path = path.parent.rename(path.parent.with_name(report["run_id"])) / "report.json"
+    elif mismatch != "none":
+        report["items"][0][mismatch] = 99 if mismatch == "version_no" else "different"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    raw = path.read_bytes()
+    assert lab.call("dashboard") == 0
+    page = lab.root / "reports/library.html"
+    assert ABSTRACT not in page.read_text(encoding="utf-8")
+    assert lab.call("dashboard", "--with-abstracts") == 0
+    data = json.loads(page.read_text(encoding="utf-8").split('id="payload">')[1].split("<")[0])
+    item = data["batches"][0]["items"][0]
+    assert item.get("abstract") == (ABSTRACT if mismatch == "none" else None)
+    assert path.read_bytes() == raw and db.read_bytes() == before
+    assert len(lab.requests) == calls and lab.models == []
+
+
 def test_init_missing_invalid(lab, capsys):
     assert main(["run"]) == 2
     assert "researchgraph init" in capsys.readouterr().err

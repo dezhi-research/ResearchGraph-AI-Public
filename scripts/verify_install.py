@@ -44,6 +44,10 @@ def inspect_archives(folder):
             audit(name, z.read(name))
         for name in (
             "default.yaml",
+            "web/index.html",
+            "web/app.css",
+            "web/app.js",
+            "web/library.js",
             "storage/migrations/001_initial.sql",
             "storage/migrations/002_freeze.sql",
             "storage/migrations/003_history.sql",

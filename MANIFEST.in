@@ -5,5 +5,6 @@ include README.zh-CN.md CONTRIBUTING.md CHANGELOG.md
 include docs/*.md docs/assets/*.svg
 include SECURITY.md LICENSE
 recursive-include examples *.md *.json
+include tests/library.cjs
 include tests/fixtures/*.xml
 include tests/fixtures/keyword_v1.sql

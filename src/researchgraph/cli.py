@@ -64,7 +64,13 @@ def _arguments(argv):
             help="YAML file relative to cwd (default researchgraph.yaml)",
         )
         if name == "dashboard":
-            sub.add_argument("--demo", action="store_true", help="Use fictional data only.")
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument("--demo", action="store_true", help="Use fictional data only.")
+            mode.add_argument(
+                "--with-abstracts",
+                action="store_true",
+                help="Read matching abstracts from the local SQLite database.",
+            )
             sub.add_argument(
                 "--open", action="store_true", help="Open in your default browser."
             )
@@ -126,11 +132,20 @@ def main(
 
     try:
         if command == "dashboard":
+            import sqlite3
             import webbrowser
 
             from .dashboard import build_dashboard
 
-            path, count, skipped = build_dashboard(config.parent, demo=args.demo)
+            try:
+                path, count, skipped = build_dashboard(
+                    config.parent, demo=args.demo, with_abstracts=args.with_abstracts
+                )
+            except (ValueError, OSError, sqlite3.Error):
+                _warn("Cannot build dashboard. Check the reports directory and output file.")
+                if args.with_abstracts:
+                    _warn("Check data/researchgraph.sqlite3 or omit --with-abstracts.")
+                return 1
             print(redact(str(path)))
             print(f"batches={count} skipped={skipped}")
             if skipped:
