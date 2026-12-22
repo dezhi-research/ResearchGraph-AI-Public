@@ -1,0 +1,9 @@
+include configs/default.yaml
+include scripts/*.py
+include .github/workflows/ci.yml .github/workflows/daily_update.yml
+include README.zh-CN.md CONTRIBUTING.md CHANGELOG.md
+include docs/*.md docs/assets/*.svg
+include SECURITY.md LICENSE
+recursive-include examples *.md *.json
+include tests/fixtures/*.xml
+include tests/fixtures/keyword_v1.sql

@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+- Published a standalone MIT-licensed source snapshot with English and Chinese getting-started guides.
+- Added an offline demo, paired example briefs and regression tests for both languages. The demo uses fictional records, temporary SQLite storage and no model.
+- Documented security reporting and contribution workflows.
+
+- Added a reproducible, opt-in two-pass arXiv check, archive inspection, isolated wheel installation and offline workflow tests.
+- Added Windows and Linux CI definitions and an opt-in public daily brief. Daily runs disable model access and label first sightings in temporary storage.
+- Added Chinese setup instructions, contributor checks and release verification notes.
+- DeepSeek analysis now validates facts individually, links each retained claim to numbered abstract sentences, and reports rejected positions separately. Previously published batches keep their original presentation.
+- Keyword ranking now supports contiguous phrases, core topics and minimum scores. The CLI publishes paired Markdown and JSON reports from frozen SQLite batches.

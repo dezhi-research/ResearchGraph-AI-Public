@@ -1,0 +1,192 @@
+![ResearchGraph AI — From arXiv to a ranked daily reading list](docs/assets/cover.svg)
+
+[![Offline checks](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml/badge.svg)](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
+[![MIT](https://img.shields.io/badge/License-MIT-07836c)](LICENSE)
+
+# ResearchGraph AI
+
+**English** · [简体中文](README.zh-CN.md) · [Sample brief](examples/en/brief.md) · [JSON](examples/en/brief.json) · [Contribute](CONTRIBUTING.md)
+
+Turn a week of arXiv submissions into a short reading list. Choose your research topics, see exactly why each paper ranked, and keep a local history of paper versions in SQLite. The CLI produces Markdown for reading and JSON for further analysis. **No model or API key is required.**
+
+## What makes the cut?
+
+The [offline demo](scripts/demo.py) feeds four fictional records into the real collector and ranker. Three match the search. Two pass the default core-topic and score filters.
+
+| Paper | Score | Why |
+|---|---:|---|
+| Temporal link prediction across cities | **13.8452** | Title phrase +5, abstract phrase +3, topics +5, freshness +0.8452 |
+| Graph domain adaptation for road networks | **8.8452** | Title phrase +5, topic +3, freshness +0.8452 |
+| Mapping a dynamic graph | Excluded | Only an auxiliary topic matched |
+| Forecasting water demand | Excluded | No search term matched |
+
+These scores measure keyword relevance. They say nothing about study quality. [Read the scoring rules](docs/interfaces.md#3-keywordranker-v3).
+
+## Try it offline
+
+Start with Python 3.11+ in the repository root. Installation may download dependencies. After installation the demo runs entirely locally, ignores your personal configuration and writes two files into a **new** directory.
+
+```sh
+git clone https://github.com/dezhi-research/ResearchGraph-AI-Public.git
+cd ResearchGraph-AI-Public
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe scripts/demo.py .verify/sample
+```
+
+**Linux or macOS**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/python scripts/demo.py .verify/sample
+```
+
+Open `.verify/sample/brief.md` or `brief.json` in the same folder. For Chinese, run the demo again with a fresh path and `--language zh-CN`. Every run has its own ID.
+
+## Track your own topic
+
+Activate your environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. You can also invoke the installed executable directly. On Windows it is `.\.venv\Scripts\researchgraph.exe`. On Linux it is `.venv/bin/researchgraph`.
+
+```sh
+researchgraph init
+```
+
+Edit `researchgraph.yaml`. Set `llm.language: en` for English reports. To switch fields, replace the **research** section with your own terms. Here is a small example.
+
+```yaml
+research:
+  topics:
+    - name: Exoplanet atmospheres
+      role: core
+      weight: 3.0
+      keywords: [transmission spectroscopy, exoplanet atmosphere]
+  categories: [astro-ph.EP]
+  lookback_days: 7
+  max_results: 100
+  top_k: 10
+  min_score: 6.0
+  require_core: true
+```
+
+```sh
+researchgraph run
+```
+
+This sends the search terms, categories and time window to arXiv. It reads metadata and abstracts and skips PDF downloads. Open `reports/YYYY-MM-DD/<run_id>/report.md`. A complete search may have zero recommendations. Check coverage first, then inspect your core phrases and minimum score.
+
+| Task | Command | Data access |
+|---|---|---|
+| Collect a new batch | `researchgraph fetch` | arXiv |
+| Inspect the ranking | `researchgraph rank --run-id <UUID>` | Local SQLite |
+| Add optional evidence | `researchgraph analyze --run-id <UUID>` | May call a paid model when enabled |
+| Publish or verify the brief | `researchgraph report --run-id <UUID>` | Local files and SQLite |
+
+Replace `<UUID>` with the batch ID. Skip analysis to publish after ranking. Publication closes the batch for analysis. With no ID the CLI looks for a compatible batch matching your settings. Pass `--config path/to/researchgraph.yaml` after a subcommand to isolate projects. The database and reports live next to that file.
+
+### Reproducibility and privacy
+
+- **Replay** uses frozen inputs. A fresh `run` creates a new batch. Versions and sightings persist locally across runs.
+- **Reports** can reveal research interests. Keep private YAML, databases, credentials and personal briefs out of Git.
+- **GitHub Actions** runs offline checks on pushes and pull requests. The [daily workflow](.github/workflows/daily_update.yml) uses temporary storage, public defaults and no model. Scheduled collection requires `ENABLE_DAILY_REPORT=true`. See [verification notes](docs/release.md).
+- **Optional analysis** uses abstracts only. Evidence checks can reject unsupported numbers or missing references. Read the original paper before relying on a claim.
+
+### Recover a report locally
+
+Use `researchgraph report --run-id <UUID>` after a write or commit interruption.
+This reads frozen data, verifies both files on replay and never calls a provider.
+If published files are missing or changed, restore the original pair from backup.
+The CLI refuses to overwrite a conflict. Avoid restarting `run` for recovery because
+it creates a separate batch and budget.
+
+Exit 0 indicates success, including empty results and disabled analysis. Exit 1
+indicates an unavailable operation or an incomplete standalone analysis. Exit 2
+indicates invalid arguments or configuration. Exit 3 means a report is available
+with incomplete collection or requested analysis. Check stderr for warnings even
+when `fetch` returns 0 with partial data. See [command details](docs/interfaces.md#5-cli-和报告).
+
+
+<details>
+<summary>DeepSeek setup, token budgets and evidence checks</summary>
+
+## Optional DeepSeek analysis
+
+Enabling this sends paper titles, abstracts, research interests and language to the provider and may incur charges. Keep the model disabled for offline use. To opt in, edit the existing llm section
+of a private configuration before creating a new batch. Set DEEPSEEK_API_KEY
+only in the process environment. Never put credentials in YAML or source control.
+
+```yaml
+llm:
+  enabled: true
+  provider: deepseek
+  model: deepseek-flash
+  base_url: https://api.deepseek.com
+  language: zh-CN
+  max_papers: 1
+  max_retries: 0
+  max_input_tokens: 8192
+  max_output_tokens: 1500
+  run_token_budget: 9692
+```
+
+Each new run may incur charges. The request includes the title, abstract, interests
+and language. Input budgeting uses UTF-8 bytes plus 128 for framing, an estimate
+rather than a billing guarantee. Output uses JSON with thinking disabled.
+A semantic assessment is a hypothesis, separate from the keyword score.
+The adapter validates up to eight DeepSeek facts individually and accepts up to two
+questions. Each fact needs a valid reference to the original abstract. Numeric,
+dataset and baseline checks still apply. Malformed items are discarded independently.
+For example, model_attempts[].field_issues can identify facts[2].sentence_id
+as a boolean without logging its value. Fact indexes start at zero and sentence
+numbers start at one. In compact responses, analysis.fact_sources maps each retained
+field to its original fact_index and ordered sentence_ids. Rejected facts use /facts/N,
+so their positions cannot collide with renumbered findings. Markdown groups claims
+with numbered excerpts and displays list items starting at one. Multiple citations
+do not establish that every clause follows from the abstract.
+Check analysis_quality.verified_facts against claims to
+see how many facts passed. A malformed top-level object still fails the request.
+The JSON report lists model_attempts with available input, output and total counts.
+The CLI prints unknown counts as None. Check output_truncated for an output limit,
+invalid_json for malformed model JSON, or invalid_fields for a schema error.
+A rejected response is never repaired by guessing missing text.
+A response without a supported factual claim is marked no_verified_facts and
+is never cached. Local excerpts remain separate. Inspect analysis_quality in
+the JSON report for citation counts. An invalid_cache failure blocks reuse and
+automatic replacement. Historical reports retain their original status. A positive assessment needs supporting work in the same segment.
+If the summary or contributions are missing, the report may show separately labeled
+author excerpts. These excerpts do not establish novelty. Existing reports stay frozen.
+The app checks verbatim excerpts but cannot verify that every interpretation follows.
+See [DeepSeek API documentation](https://api-docs.deepseek.com/quick_start/pricing/).
+
+
+
+</details>
+
+## Python entry points
+
+```python
+from pathlib import Path
+from researchgraph.config import load_settings
+from researchgraph.storage import SQLiteRepository
+
+settings = load_settings()  # Or pass a Path to your own YAML file.
+store = SQLiteRepository(Path("data/researchgraph.sqlite3"))
+store.initialize()
+print([topic.name for topic in settings.research.topics])
+```
+
+See the [architecture](docs/architecture.md), [configuration contract](docs/interfaces.md),
+[database design](docs/database.md) and [verification log](docs/development_log.md).
+
+
+## Contributing and license
+
+See the [contributor guide](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md). The software is distributed under the [MIT License](LICENSE). Papers and third-party content retain their own terms.
+
+Thank you to arXiv for use of its open access interoperability.

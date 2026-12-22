@@ -1,0 +1,58 @@
+research:
+  topics:
+    - name: Cross-Domain Dynamic Graph Link Prediction
+      weight: 3.0
+      role: core
+      keywords:
+        - dynamic graph link prediction
+        - temporal graph link prediction
+        - temporal link prediction
+        - cross-domain graph learning
+        - graph domain adaptation
+        - temporal graph transfer learning
+        - inductive link prediction
+        - dynamic graph generalization
+    - name: Dynamic Graph Learning
+      weight: 2.0
+      role: auxiliary
+      keywords: [dynamic graph, temporal graph, dynamic graph learning, temporal graph learning]
+    - name: Graph Domain Adaptation
+      weight: 1.5
+      role: auxiliary
+      keywords: [graph transfer learning, graph distribution shift, graph domain generalization]
+    - name: Cross-Domain Recommendation
+      weight: 1.0
+      role: auxiliary
+      keywords: [cross-domain recommendation, graph recommendation, negative transfer]
+  categories: [cs.LG, cs.AI, cs.IR, cs.SI]
+  lookback_days: 7
+  max_results: 100
+  top_k: 20
+  min_score: 6.0
+  require_core: true
+collection:
+  page_size: 50
+  min_interval_seconds: 3
+  timeout_seconds: 30
+  max_retries: 3
+  revisit_limit: 10
+ranking:
+  title: 3
+  abstract: 1
+  phrase: 2
+  topic: 1
+  freshness: 1
+  keyword_weights: {}
+llm:
+  enabled: false
+  provider: openai
+  model: null
+  temperature: 0
+  language: zh-CN
+  base_url: https://api.openai.com/v1
+  timeout_seconds: 45
+  max_retries: 1
+  max_papers: 5
+  max_input_tokens: 4096
+  max_output_tokens: 1000
+  run_token_budget: 18000

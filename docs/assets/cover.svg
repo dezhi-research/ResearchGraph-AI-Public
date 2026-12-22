@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 288" width="1200" height="288" role="img" aria-labelledby="title desc">
+  <title id="title">ResearchGraph AI</title>
+  <desc id="desc">A network of papers converges into a ranked reading list. Local literature tracking for arXiv.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".3"><stop stop-color="#0a172c"/><stop offset="1" stop-color="#102b40"/></linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#b5dbff" opacity=".24"/></pattern>
+    <radialGradient id="halo"><stop stop-color="#18cfbd" stop-opacity=".20"/><stop offset="1" stop-color="#18cfbd" stop-opacity="0"/></radialGradient>
+    <g id="point"><circle r="9" fill="#11283e" stroke="#8da6c6" stroke-width="2"/><circle r="3" fill="#adc6e7"/></g>
+    <g id="hit"><circle r="18" fill="#2be1bb" opacity=".16"/><circle r="9" fill="#10273c" stroke="#6de6d0" stroke-width="3"/><circle r="4" fill="#75f3cd"/></g>
+  </defs>
+  <rect width="1200" height="288" rx="18" fill="url(#bg)"/>
+  <rect x="638" y="9" width="546" height="270" fill="url(#dots)"/>
+  <ellipse cx="918" cy="144" rx="310" ry="144" fill="url(#halo)"/>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <path d="M59 57h28" stroke="#60ebce" stroke-width="4"/>
+    <text x="102" y="63" fill="#8aedd8" font-size="17" font-weight="600" letter-spacing="3">LITERATURE TRACKER</text>
+    <text x="54" y="152" font-weight="700" font-size="68" letter-spacing="-2" fill="#f3f8ff">ResearchGraph <tspan fill="#6ae9ca">AI</tspan></text>
+    <text x="59" y="212" font-size="26" fill="#c9d9ec">From arXiv to a ranked daily reading list.</text>
+  </g>
+  <g fill="none" stroke="#56799a" stroke-width="1.7">
+    <path d="M699 89 800 47 872 112 805 212 704 188 699 89 805 212 800 47 704 188 872 112 699 89M805 212 903 245 872 112 923 53 800 47M923 53 903 245"/>
+    <path d="M699 89 800 47 872 112 805 212 704 188" stroke="#68e4c6" stroke-width="3"/>
+    <path d="M872 112C917 112 912 90 979 90M805 212C920 212 892 148 979 148" stroke="#68e4c6" stroke-width="3"/>
+    <path d="M903 245Q942 205 979 205" stroke-dasharray="5 5"/>
+  </g>
+  <use href="#point" x="699" y="89"/><use href="#point" x="704" y="188"/><use href="#point" x="923" y="53"/><use href="#point" x="903" y="245"/>
+  <use href="#hit" x="800" y="47"/><use href="#hit" x="872" y="112"/><use href="#hit" x="805" y="212"/>
+  <rect x="973" y="52" width="165" height="192" rx="14" fill="#102338" stroke="#496880" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round" stroke-width="7">
+    <path d="M1018 83h92m-92 58h70" stroke="#72e3c6"/>
+    <path d="M1018 100h59m-59 58h84m-84 41h50m-50 17h74" stroke="#60819d"/>
+  </g>
+  <circle cx="995" cy="90" r="6" fill="#72e3c6"/><circle cx="995" cy="148" r="6" fill="#72e3c6"/><circle cx="995" cy="205" r="6" fill="#60819d"/>
+</svg>

@@ -1,0 +1,244 @@
+"""Console entry point with injectable offline dependencies and fixed diagnostics."""
+
+import argparse
+import json
+import sys
+from collections.abc import Callable
+from datetime import UTC, datetime
+from importlib.resources import files
+from pathlib import Path
+from uuid import UUID
+
+from .analysis import LLMProvider
+from .collectors import Collector
+from .collectors.http import utc_now
+from .config import load_settings
+from .log import redact
+from .pipeline import Pipeline, Unavailable
+from .reporting.models import collection_stats, collection_warnings, stamp
+from .storage import SQLiteRepository
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse embeds raw arguments, including mistyped secrets, in its usual errors.
+        self.print_usage(sys.stderr)
+        self.exit(2, "Invalid arguments. Check --help, UUID and paired timezone-aware dates.\n")
+
+
+def _instant(value: str) -> datetime:
+    result = datetime.fromisoformat(value)
+    if result.tzinfo is None:
+        raise ValueError
+    return result.astimezone(UTC)
+
+
+def _arguments(argv):
+    parser = Parser(
+        prog="researchgraph",
+        allow_abbrev=False,
+        description="ResearchGraph AI · local research briefs",
+        epilog=(
+            "Default researchgraph.yaml is relative to the working directory. "
+            "data/researchgraph.sqlite3 and reports/ are beside the config. "
+            "Example: researchgraph init"
+        ),
+    )
+    actions = parser.add_subparsers(required=True, dest="command")
+    for name, help_text in {
+        "init": "Create a local UTF-8 configuration without overwriting it.",
+        "fetch": "Fetch arXiv records over the network into a new batch.",
+        "rank": "Rank a collected batch locally or replay its scores.",
+        "analyze": "Analyze recommendations. Enabled model calls may incur charges.",
+        "report": "Publish or verify the two local files. No network calls.",
+        "run": "Fetch, rank, optionally analyze (may cost money), then publish.",
+    }.items():
+        sub = actions.add_parser(
+            name, help=help_text, description=help_text, allow_abbrev=False
+        )
+        sub.add_argument(
+            "--config",
+            type=Path,
+            default=Path("researchgraph.yaml"),
+            help="YAML file relative to cwd (default researchgraph.yaml)",
+        )
+        if name in {"fetch", "run"}:
+            sub.add_argument("--since", type=_instant, help="Inclusive, e.g. 2026-01-01T00:00Z")
+            sub.add_argument(
+                "--until", type=_instant, help="Exclusive, supply both with timezone"
+            )
+        elif name != "init":
+            sub.add_argument(
+                "--run-id", type=UUID, help="Batch UUID (default latest compatible)"
+            )
+    args = parser.parse_args(argv)
+    if args.command in {"fetch", "run"} and (
+        (args.since is None) != (args.until is None)
+        or (args.since is not None and args.since >= args.until)
+    ):
+        parser.error("window")
+    return args
+
+
+def _warn(message: str):
+    print(redact(message), file=sys.stderr)
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    collector: Collector | None = None,
+    provider: LLMProvider | None = None,
+    clock: Callable[[], datetime] = utc_now,
+) -> int:
+    """Run exactly the requested stages. Never interpolate external exception messages."""
+    try:
+        args = _arguments(argv)
+    except SystemExit as exc:
+        return int(exc.code)
+    except OverflowError:
+        _warn("Date out of range. Check --help.")
+        return 2
+    config = args.config.absolute()
+    command = args.command
+    step = "fetch" if command == "run" else command
+    pipe = None
+    selected = None
+
+    def announce(key: UUID):
+        nonlocal selected
+        selected = key
+        print(f"run_id={key}", flush=True)
+
+    def recover(action: str):
+        suffix = (
+            f" --run-id {selected}"
+            if selected and action in {"rank", "analyze", "report"}
+            else ""
+        )
+        _warn(f'Next: researchgraph {action} --config "{args.config}"{suffix}')
+
+    try:
+        if command == "init":
+            config.parent.mkdir(parents=True, exist_ok=True)
+            template = files("researchgraph").joinpath("default.yaml").read_bytes()
+            try:
+                with config.open("xb") as handle:
+                    handle.write(template)
+            except FileExistsError:
+                if not config.is_file():
+                    raise
+                print("Existing file unchanged.")
+            else:
+                print("Created configuration. Model disabled.")
+            print(redact(f"config={config}"))
+            return 0
+        try:
+            settings = load_settings(config)
+        except (ValueError, OSError, TypeError, RecursionError, OverflowError):
+            _warn("Missing or invalid configuration. Check UTF-8 YAML and required fields.")
+            recover("init")
+            return 2
+        root = config.parent.resolve()
+        repo = SQLiteRepository(root / "data" / "researchgraph.sqlite3")
+        repo.initialize()
+        pipe = Pipeline(
+            root,
+            repo,
+            settings,
+            collector=collector,
+            provider=provider,
+            clock=clock,
+            selected=announce,
+        )
+        summary = None
+        if command in {"fetch", "run"}:
+            try:
+                if command == "run":
+                    summary = pipe.run(args.since, args.until)
+                batch = summary.batch if summary else pipe.fetch(args.since, args.until)
+            except (ValueError, OverflowError):
+                if selected is None:
+                    _warn("Invalid search configuration or window. Check fetch --help.")
+                    return 2
+                raise
+            spec = batch.spec
+            print(
+                f"window=[{stamp(spec.window_start)}, {stamp(spec.window_end)}) "
+                f"coverage={batch.coverage}"
+            )
+            print("stats=" + json.dumps(collection_stats(batch)))
+            if command == "fetch" or batch.status == "failed":
+                for warning in collection_warnings(batch, settings.llm.language == "en"):
+                    _warn(warning)
+            if batch.status == "failed":
+                recover("fetch")
+                return 1
+            if command == "fetch":
+                return 0
+        else:
+            batch = pipe.select(command, args.run_id)
+            if batch.config_hash != settings.snapshot()[1]:
+                _warn("Using frozen batch settings. Current configuration differs.")
+        run_id = batch.spec.run_id
+        if command in {"rank", "run"}:
+            step = "rank"
+            ranking = summary.ranking if summary else pipe.rank(batch)
+            print(f"ranked={len(ranking.scores)} recommended={len(ranking.recommendations)}")
+            if command == "rank":
+                return 0
+        if command == "analyze" or (command == "run" and settings.llm.enabled):
+            step = "analyze"
+            analysis = summary.analysis if summary else pipe.analyze(run_id)
+            print(
+                f"attempts={analysis.attempts} reserved={analysis.reserved_tokens} "
+                f"actual={analysis.actual_tokens} input={analysis.prompt_tokens} "
+                f"output={analysis.completion_tokens}"
+            )
+            for index, outcome in enumerate(analysis.items.values(), 1):
+                for issue in outcome.field_issues:
+                    _warn(
+                        f"Rank {index} {issue['path']} expected {issue['expected']}, "
+                        f"got {issue['actual']} ({issue['reason']})"
+                    )
+            missing = sum(
+                o.state in {"failed", "budget_exhausted", "no_abstract"}
+                for o in analysis.items.values()
+            )
+            if missing:
+                _warn(f"Analysis incomplete for {missing} recommendation(s).")
+                for error in sorted(
+                    {o.response_error for o in analysis.items.values() if o.response_error}
+                ):
+                    _warn(f"Model response: {error}")
+                if command == "analyze":
+                    recover("report")
+                    return 1
+            if command == "analyze":
+                if batch.status == "reported":
+                    print("Reported batch. Read-only replay.")
+                elif not settings.llm.enabled or not repo.load_settings(run_id).llm.enabled:
+                    print("Analysis disabled.")
+                return 0
+        step = "report"
+        folder, data = summary.report if summary else pipe.report(run_id)
+        for name in ("report.md", "report.json"):
+            print(redact(str(folder / name)))
+        for warning in data.warnings:
+            _warn(warning)
+        return 3 if data.incomplete else 0
+    except Unavailable as exc:
+        _warn(exc.message)
+        recover(exc.next_command)
+    except (Exception, KeyboardInterrupt):
+        if command == "run" and pipe is not None:
+            step = pipe.step
+        _warn(f"{step} unavailable or interrupted. Check local state and permissions.")
+        if step == "report":
+            _warn("Check the report pair for conflicts or damage before retrying.")
+        recover(step)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

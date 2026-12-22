@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "researchgraph-ai"
+version = "0.1.0.dev18"
+description = "Local research tracking with versioned evidence and reproducible runs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["arxiv", "literature-review", "research", "sqlite", "cli"]
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7", "httpx>=0.27,<1"]
+
+[project.urls]
+Repository = "https://github.com/dezhi-research/ResearchGraph-AI-Public"
+Issues = "https://github.com/dezhi-research/ResearchGraph-AI-Public/issues"
+
+[project.scripts]
+researchgraph = "researchgraph.cli:main"
+
+[project.optional-dependencies]
+dev = ["build>=1.2,<2", "pytest>=8,<10", "ruff>=0.11,<1", "pytest-socket>=0.7,<1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["researchgraph*"]
+
+[tool.setuptools.package-data]
+researchgraph = ["default.yaml", "storage/migrations/*.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--disable-socket --strict-markers"
+required_plugins = ["pytest-socket"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 96
+extend-exclude = [".verify", "dist", "build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
