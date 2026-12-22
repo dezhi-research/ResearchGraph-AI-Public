@@ -32,6 +32,49 @@ def test_saved_reading_and_theme_are_separate(studio):
     assert not (studio.root / "reports").exists()
 
 
+def test_watch_is_persistent_isolated_and_does_not_change_collection(studio):
+    original = studio.state()
+    config = studio.root / "researchgraph.yaml"
+    action = dict(op="watch", term="Ｍemory  Replay", enabled=True)
+    assert studio.dispatch(action) == {"watch": ["memory replay"]}
+    assert studio.dispatch(action) == {"watch": ["memory replay"]}
+    second = Studio(config, True)
+    second.dispatch(dict(action, term="图结构蒸馏"))
+    assert studio.state()["watch"] == ["memory replay", "图结构蒸馏"]
+    assert Studio(config).state()["watch"] == []
+    assert studio.state()["ticket"] == original["ticket"]
+    assert studio.state()["profile"] == original["profile"]
+    assert not config.exists() and not studio.library.exists()
+    assert studio.dispatch(dict(action, enabled=False)) == {"watch": ["图结构蒸馏"]}
+    assert second.state()["watch"] == ["图结构蒸馏"]
+
+
+@pytest.mark.parametrize(
+    ("term", "enabled"),
+    [
+        (" ", True),
+        ("<script>", True),
+        ("x" * 81, True),
+        (None, False),
+        ("test", 1),
+        ("---", True),
+    ],
+)
+def test_watch_rejects_bad_input(studio, term, enabled):
+    with pytest.raises(ValueError):
+        studio.dispatch(dict(op="watch", term=term, enabled=enabled))
+    assert studio.state()["watch"] == []
+
+
+def test_watch_limit_is_transactional(studio):
+    studio.put("watch", [f"term {i}" for i in range(100)])
+    with pytest.raises(Refusal):
+        studio.dispatch(dict(op="watch", term="one more", enabled=True))
+    assert len(studio.state()["watch"]) == 100
+    studio.dispatch(dict(op="watch", term="term 5", enabled=False))
+    assert len(studio.dispatch(dict(op="watch", term="one more", enabled=True))["watch"]) == 100
+
+
 def test_demo_disallows_network_and_unknown_ids(studio):
     for confirm in ("arxiv", "arxiv+model"):
         with pytest.raises(Refusal):

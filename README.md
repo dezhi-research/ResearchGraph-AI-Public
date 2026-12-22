@@ -97,6 +97,14 @@ The optional flag reads `data/researchgraph.sqlite3` in read-only mode. The run,
 - **导出全库图谱** saves the deduplicated library as JSON with `schema`, `demo`, `nodes` and `edges`. The file contains IDs, titles, versions, recommendation dates, author names, topics and keywords. Notes, saves, abstracts and model output stay out. Review research interests before sharing.
 - **导出清单** saves every page of the current results or bookmarks as UTF-8 CSV. Keep this file private. Abstracts and model outputs are excluded.
 
+## Discover emerging terms offline
+
+Open **新词发现** in the workbench or dashboard. Try `researchgraph studio --demo --open` to inspect fictional evidence for *memory replay* (1 → 4 papers) and *spectral routing* (0 → 3). Expand a candidate to see the supporting versions and excerpts. Follow up to 100 terms in the local workbench or browser. Following leaves collection settings unchanged and makes no model requests.
+
+The view compares adjacent seven-day UTC windows ending on the latest collection start date. Each paper ID contributes its last observed version per window. Rules extract English bigrams, trigrams, acronyms and Chinese fragments from titles and optionally abstracts (static export requires `--with-abstracts`). Exact matches to reported keywords or topics are excluded. The workbench also filters current settings. Bigrams with exactly the same paper support in both windows as a longer trigram are grouped under the longer phrase.
+
+Two current papers qualify a candidate. With at least three, a zero previous count flags a newly observed term. A positive baseline requires at least doubling and a gain of two to flag rapid growth. Flagged terms come first, then net gain, current count and name. Windows with missing coverage, insufficient evidence, no papers or incompatible recorded scope show observations only. Unconfirmed day endings are marked as snapshots. The counts reflect a personal sample and can change with recommendation settings or volume.
+
 ## Track your own topic
 
 Activate your environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. You can also invoke the installed executable directly. On Windows it is `.\.venv\Scripts\researchgraph.exe`. On Linux it is `.venv/bin/researchgraph`.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.1.0.dev24
+
+- Added offline term discovery from recommended titles and optional abstracts, with two-week coverage checks, version-specific evidence, small-sample warnings and a fictional example.
+- Added a separate local watch list to Studio and the static dashboard. Existing collection settings and the paper database schema are unchanged.
+
 ### 0.1.0.dev23
 
 - Added a seven-day versus previous-seven-day comparison of keywords in locally recommended papers, with distinct-paper counts, absolute and relative change, small-sample warnings, support lists, independent collection/AI status and explicit UTC cutoffs. No database migration or model access is required.

@@ -51,6 +51,9 @@ def inspect_archives(folder):
             "web/graph.css",
             "web/graph.js",
             "web/trends.js",
+            "web/discover.js",
+            "web/discovery-view.js",
+            "web/discover.css",
             "web/canvas.js",
             "web/studio.js",
             "web/studio.css",
@@ -68,7 +71,15 @@ def inspect_archives(folder):
                 raise ValueError("Unexpected archive link")
             audit(member.name, z.extractfile(member).read())
         names = {member.name for member in z}
-        for required in ("tests/trends.cjs", "tests/trends-ui.cjs", "web/trends.js"):
+        for required in (
+            "tests/trends.cjs",
+            "tests/trends-ui.cjs",
+            "tests/discover.cjs",
+            "web/trends.js",
+            "web/discover.js",
+            "web/discovery-view.js",
+            "web/discover.css",
+        ):
             if not any(name.endswith("/" + required) for name in names):
                 raise ValueError(f"Missing source-distribution member: {required}")
     return wheel.resolve()

@@ -275,7 +275,15 @@ def _demo() -> list[dict]:
         for idx in sorted(day_keywords):
             title, authors, topic = _CATALOG[idx]
             terms = list(dict.fromkeys(day_keywords[idx]))
-            abstract = f"虚构摘要。该示例围绕{topic}，展示如何追踪关键词 {'、'.join(terms)}。"
+            # Revised fictional titles make both signals reproducible in the demo.
+            revised = i >= 7 and idx in {0, 3, 6, 7}
+            if idx in {10, 11} or (revised and idx == 6):
+                title += ": Spectral Routing"
+            if idx == 1 or (revised and idx in {0, 3, 7}):
+                title += ": Memory Replay"
+            abstract = f"示例：{topic}。{'、'.join(terms)}。"
+            if idx in {0, 4, 8}:
+                abstract += " 基于图结构蒸馏的研究。"
             items.append(
                 dict(
                     keywords=terms,
@@ -284,7 +292,7 @@ def _demo() -> list[dict]:
                     analysis_state="disabled",
                     claims=[],
                     paper_id=f"demo-{idx + 1:02d}",
-                    version_no=1,
+                    version_no=2 if revised else 1,
                     title=title,
                     authors=authors.split(", "),
                     topics=[topic],
@@ -381,7 +389,16 @@ def render_page(data: dict, *, live: bool = False) -> str:
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
     script = "\n".join(
         assets.joinpath(name).read_text(encoding="utf-8")
-        for name in ("library.js", "trends.js", "graph.js", "canvas.js", "studio.js", "app.js")
+        for name in (
+            "library.js",
+            "trends.js",
+            "discover.js",
+            "discovery-view.js",
+            "graph.js",
+            "canvas.js",
+            "studio.js",
+            "app.js",
+        )
     )
     script = (
         "(async () => {\n"
@@ -391,7 +408,7 @@ def render_page(data: dict, *, live: bool = False) -> str:
     )
     style = "\n".join(
         assets.joinpath(n).read_text(encoding="utf-8")
-        for n in ("app.css", "studio.css", "graph.css")
+        for n in ("app.css", "studio.css", "graph.css", "discover.css")
     )
     if live:
         template = template.replace(

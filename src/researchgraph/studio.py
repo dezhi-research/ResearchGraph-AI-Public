@@ -5,6 +5,7 @@ import os
 import secrets
 import sqlite3
 import threading
+import unicodedata
 from contextlib import closing
 from pathlib import Path
 from typing import Literal
@@ -134,6 +135,7 @@ class Studio:
                 busy=self.busy,
                 ticket=self.ticket,
                 reading=reading,
+                watch=json.loads(rows.get("watch", "[]")),
                 dark=json.loads(rows.get("dark", "false")),
                 profile=self.pref.model_dump(mode="json"),
                 models={
@@ -161,6 +163,32 @@ class Studio:
                     raise Refusal("未找到这篇论文，请刷新页面。")
                 value = Reading.model_validate(request.get("value"))
                 self.put("paper:" + pid, value.model_dump())
+            elif op == "watch":
+                term, enabled = request.get("term"), request.get("enabled")
+                if not isinstance(term, str) or type(enabled) is not bool:
+                    raise ValueError
+                term = " ".join(unicodedata.normalize("NFKC", term).lower().split())
+                if (
+                    not 2 <= len(term) <= 80
+                    or any(not c.isalnum() and c not in " -" for c in term)
+                    or not any(c.isalpha() for c in term)
+                ):
+                    raise ValueError
+                with closing(self.connect()) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    row = db.execute("SELECT value FROM state WHERE key='watch'").fetchone()
+                    watch = set(json.loads(row[0])) if row else set()
+                    if enabled:
+                        watch.add(term)
+                    else:
+                        watch.discard(term)
+                    if len(watch) > 100:
+                        raise Refusal("最多关注 100 个词，请先取消部分关注。")
+                    db.execute(
+                        "INSERT OR REPLACE INTO state(key,value) VALUES ('watch',?)",
+                        (json.dumps(sorted(watch), ensure_ascii=False),),
+                    )
+                return {"watch": sorted(watch)}
             elif op == "theme" and type(request.get("dark")) is bool:
                 self.put("dark", request["dark"])
             elif op == "profile":

@@ -30,7 +30,9 @@ def test_embedded_graph(live):
     assert 'id="recommendationTrends"' in graph and 'id="trendList"' in graph
 
 
-@pytest.mark.parametrize("script", ["library.cjs", "graph.cjs", "trends.cjs", "trends-ui.cjs"])
+@pytest.mark.parametrize(
+    "script", ["library.cjs", "graph.cjs", "trends.cjs", "trends-ui.cjs", "discover.cjs"]
+)
 def test_graph_logic(script):
     node = shutil.which("node")
     if not node:

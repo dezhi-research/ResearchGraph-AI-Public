@@ -123,7 +123,7 @@ function trend() {
   $("chart").append(chart,labels);
 }
 trend();
-let page=!live&&seed.view==="graph"?"graph":"all", index=0, exactTerm="";
+let page=!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
 const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
@@ -227,7 +227,7 @@ function clearFilters() {
 }
 function render() {
   updateCount();
-  const titles={all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱"};
+  const titles={all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱",discover:"新词发现"};
   $("title").textContent=titles[page];
   document.title=titles[page]+" · ResearchGraph AI";
   for(const b of document.querySelectorAll("[data-page]")) {
@@ -237,8 +237,9 @@ function render() {
   const welcome=live&&!batches.length&&page==="all";
   $("welcome").hidden=!welcome;
   $("overview").hidden=page!=="all" || !batches.length;
+  $("discover").hidden=page!=="discover";
   $("graph").hidden=page!=="graph";
-  $("library").hidden=welcome||page==="daily"||page==="graph";
+  $("library").hidden=welcome||page==="discover"||page==="daily"||page==="graph";
   $("daily").hidden=page!=="daily";
   $("latest").hidden=live||page==="daily"||!batches.length;
   $("subtitle").textContent=page==="daily"?"按批次查看推荐清单，时间以 UTC 为准。":
@@ -247,6 +248,10 @@ function render() {
     "当前目录暂无日报。";
   if(welcome) return;
   if(page==="daily") return daily();
+  if(page==="discover") {
+    $("subtitle").textContent="从个人推荐论文中寻找预设关键词之外的线索，点击论文标题可核对原文。";
+    return renderDiscovery();
+  }
   if(page==="graph") {
     $("subtitle").textContent="浏览个人推荐库的论文关系与关键词变化；不代表整个学术界的研究热度。连线不代表引用关系。";
     return researchGraph();

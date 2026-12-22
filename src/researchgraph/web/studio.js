@@ -168,6 +168,7 @@ function preferences() {
       const reply=await api("profile",{value,ticket:data.ticket});
       data.ticket=reply.ticket;
       data.profile=value;
+      if(page==="discover") renderDiscovery();
       $("dialog").close();
       workspace("研究设置已保存，下一次采集生效。");
     } catch(err) {result.textContent=err.message;}
