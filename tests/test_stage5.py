@@ -191,6 +191,21 @@ def test_help(lab, name, capsys):
     assert "researchgraph" in capsys.readouterr().out and not lab.root.exists()
 
 
+def test_dashboard_from_completed_run(lab):
+    lab.init()
+    assert lab.call("run") == 0
+    calls = len(lab.requests)
+    assert lab.call("dashboard") == 0
+    page = (lab.root / "reports" / "library.html").read_text(encoding="utf-8")
+    data = json.loads(page.split('id="payload">')[1].split("</script>")[0])
+    assert data["skipped"] == 0
+    (edition,) = data["batches"]
+    (paper,) = edition["items"]
+    assert paper["title"] == TITLE
+    assert paper["url"] == "https://arxiv.org/abs/9912.00001v1"
+    assert len(lab.requests) == calls and lab.models == []
+
+
 def test_init_missing_invalid(lab, capsys):
     assert main(["run"]) == 2
     assert "researchgraph init" in capsys.readouterr().err

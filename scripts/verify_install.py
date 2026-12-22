@@ -92,6 +92,8 @@ def verify(folder):
             [py, "-I", "-m", "pip", "check"],
             [cli, "--help"],
             [cli, "init"],
+            [cli, "dashboard", "--demo"],
+            [cli, "dashboard"],
             [py, "-I", "-c", SMOKE],
         ):
             subprocess.run(cmd, cwd=root, check=True)

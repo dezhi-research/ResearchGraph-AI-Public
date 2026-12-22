@@ -50,6 +50,21 @@ python3 -m venv .venv
 
 Open `.verify/sample/brief.md` or `brief.json` in the same folder. For Chinese, run the demo again with a fresh path and `--language zh-CN`. Every run has its own ID.
 
+## Browse a local dashboard
+
+After installation, run the following in your activated environment. The dashboard interface is in Chinese. The demo uses seven days of fictional briefs and needs no credentials.
+
+```sh
+researchgraph dashboard --demo --open
+```
+
+For your own library, run `researchgraph dashboard --open` beside your existing YAML or pass `--config path/to/researchgraph.yaml`. This reads local `reports/YYYY-MM-DD/<run_id>/report.json` files and writes `reports/library.html`. The demo writes a separate `reports/demo.html`. Omit `--open` to generate without launching a browser.
+
+- Search recommended papers by title, author, topic or scoring reason. The latest recommendation per arXiv ID appears in the library. Each brief retains its own list.
+- The seven-day chart ends on the latest batch date in UTC. A dash means no report. Zero means a report with no recommendations.
+- Bookmarks use browser storage for the same local file. Clearing browser data, changing profiles or moving the file may lose them.
+- Regenerate after adding reports. Exit 3 indicates skipped report folders. The page is a local snapshot and does not verify the original Markdown/JSON pair. Keep generated HTML private.
+
 ## Track your own topic
 
 Activate your environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. You can also invoke the installed executable directly. On Windows it is `.\.venv\Scripts\researchgraph.exe`. On Linux it is `.venv/bin/researchgraph`.

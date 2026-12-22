@@ -2,7 +2,9 @@
 
 [返回架构](architecture.md) · [数据模型](database.md) · [模块契约](interfaces.md) · [开发日志](development_log.md)
 
-**状态**　Stage 6 已完成 A17 单篇真实调用、证据核对和跨批缓存复用。Stage 6.5 真实复验中，7 条事实有 5 条通过引文校验，其中 3 条引用多句，原始条目和日报字段可分别追踪。Stage 7 已完成 A16 双轮实测及 Windows 3.11、3.14 回归。Stage 8 已通过 Linux 与 Windows 托管 CI 及手动日报检查。定时采集仍关闭，未实测。详见[发布验收](release.md)。
+**Stage 9**　新增[本地论文库](../README.zh-CN.md#打开本地论文库)，以现有 JSON 日报生成独立 HTML 页面。提供搜索、主题筛选、浏览器收藏、近七日趋势和按批次预览。
+
+**历史验证**　Stage 6 已完成 A17 单篇真实调用、证据核对和跨批缓存复用。Stage 6.5 真实复验中，7 条事实有 5 条通过引文校验，其中 3 条引用多句，原始条目和日报字段可分别追踪。Stage 7 已完成 A16 双轮实测及 Windows 3.11、3.14 回归。Stage 8 已通过 Linux 与 Windows 托管 CI 及手动日报检查。定时采集仍关闭，未实测。详见[发布验收](release.md)。
 
 ## 1. 开发顺序
 

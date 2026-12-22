@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "researchgraph-ai"
-version = "0.1.0.dev18"
+version = "0.1.0.dev19"
 description = "Local research tracking with versioned evidence and reproducible runs"
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,7 @@ where = ["src"]
 include = ["researchgraph*"]
 
 [tool.setuptools.package-data]
-researchgraph = ["default.yaml", "storage/migrations/*.sql"]
+researchgraph = ["default.yaml", "storage/migrations/*.sql", "web/*.html", "web/*.js", "web/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

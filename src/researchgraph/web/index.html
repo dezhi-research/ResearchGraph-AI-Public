@@ -1,0 +1,39 @@
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-@@DIGEST@@'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>论文库 · ResearchGraph AI</title>
+<style>@@STYLE@@</style>
+</head><body>
+<header><div class="wrap top">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#087865"/><path d="m9 21 8-12 10 6-4 12-14-6 18-6M17 9l6 18" fill="none" stroke="#b8f1db" stroke-width="1.5"/><g fill="white"><circle cx="9" cy="21" r="3.6"/><circle cx="17" cy="9" r="3.2"/><circle cx="27" cy="15" r="3.2"/><circle cx="23" cy="27" r="3"/></g></svg>ResearchGraph<span>AI</span></div>
+<nav aria-label="视图"><button data-page="all"><i data-icon="library"></i>论文库</button><button data-page="saved"><i data-icon="bookmark"></i>我的收藏<b id="savedCount">0</b></button><button data-page="daily"><i data-icon="calendar"></i>科研日报</button></nav>
+<div class="right"><small id="mode"></small><button class="square" aria-label="使用说明" title="使用说明" id="help"><i data-icon="help"></i></button></div>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="title">论文库</h1><p id="subtitle"></p></div><button class="primary" id="latest"><i data-icon="book"></i>查看最新日报<i data-icon="arrow"></i></button></div>
+<p id="notice" role="status" hidden></p>
+<section id="overview" class="panel">
+<div class="metrics">
+<div><span><i data-icon="layers"></i>收录论文</span><strong id="total"></strong><small>篇</small></div>
+<div><span><i data-icon="tag"></i>研究主题</span><strong id="subjects"></strong><small>个</small></div>
+<div><span><i data-icon="calendar"></i>科研日报</span><strong id="editions"></strong><small>份</small></div>
+</div>
+<div class="trend"><div class="spread"><strong>近 7 日推荐趋势</strong><span id="range"></span></div><div id="chart"></div></div>
+</section>
+<section id="library">
+<div class="toolbar"><label class="search"><i data-icon="search"></i><input id="search" type="search" aria-label="搜索论文" placeholder="搜索论文标题、作者或关键词…"></label>
+<label class="select"><i data-icon="filter"></i><select id="topic" aria-label="筛选研究主题"><option value="">全部主题</option></select></label>
+<label class="select"><i data-icon="sort"></i><select id="order" aria-label="排序"><option value="score">按相关度</option><option value="time">按收录时间</option><option value="title">按标题排序</option></select></label></div>
+<div class="spread result"><h2 id="count" aria-live="polite"></h2><button id="clear" hidden>清除筛选</button></div>
+<div class="panel" id="rows"></div>
+<div id="pages"></div>
+</section>
+<section id="daily" hidden><label class="select"><i data-icon="calendar"></i><select id="edition" aria-label="选择日报"></select></label><section id="brief" class="panel"></section></section>
+<noscript>请在浏览器中启用 JavaScript 以查看本地论文库。</noscript>
+</main>
+<footer class="wrap"><span>ResearchGraph AI</span><span>离线快照 · 仅保存在本机</span></footer>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head spread"><strong id="dialogTitle"></strong><button class="square" id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="details"></div></dialog>
+<script type="application/json" id="payload">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>

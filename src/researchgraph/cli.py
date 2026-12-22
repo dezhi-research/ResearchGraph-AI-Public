@@ -46,6 +46,7 @@ def _arguments(argv):
     )
     actions = parser.add_subparsers(required=True, dest="command")
     for name, help_text in {
+        "dashboard": "Build a local HTML library from saved reports. No network calls.",
         "init": "Create a local UTF-8 configuration without overwriting it.",
         "fetch": "Fetch arXiv records over the network into a new batch.",
         "rank": "Rank a collected batch locally or replay its scores.",
@@ -62,7 +63,12 @@ def _arguments(argv):
             default=Path("researchgraph.yaml"),
             help="YAML file relative to cwd (default researchgraph.yaml)",
         )
-        if name in {"fetch", "run"}:
+        if name == "dashboard":
+            sub.add_argument("--demo", action="store_true", help="Use fictional data only.")
+            sub.add_argument(
+                "--open", action="store_true", help="Open in your default browser."
+            )
+        elif name in {"fetch", "run"}:
             sub.add_argument("--since", type=_instant, help="Inclusive, e.g. 2026-01-01T00:00Z")
             sub.add_argument(
                 "--until", type=_instant, help="Exclusive, supply both with timezone"
@@ -119,6 +125,19 @@ def main(
         _warn(f'Next: researchgraph {action} --config "{args.config}"{suffix}')
 
     try:
+        if command == "dashboard":
+            import webbrowser
+
+            from .dashboard import build_dashboard
+
+            path, count, skipped = build_dashboard(config.parent, demo=args.demo)
+            print(redact(str(path)))
+            print(f"batches={count} skipped={skipped}")
+            if skipped:
+                _warn("Some report folders were invalid or unreadable and were skipped.")
+            if args.open and not webbrowser.open(path.as_uri()):
+                _warn("Open the HTML file above in your browser.")
+            return 3 if skipped else 0
         if command == "init":
             config.parent.mkdir(parents=True, exist_ok=True)
             template = files("researchgraph").joinpath("default.yaml").read_bytes()

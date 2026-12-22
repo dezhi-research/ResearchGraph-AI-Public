@@ -42,6 +42,27 @@ py -3 -m venv .venv
 
 在 VS Code 打开 `.verify/sample-cn/brief.md`，按 `Ctrl+Shift+V` 预览。旁边的 `brief.json` 可供程序读取。演示使用临时数据库，不读取私人配置，不联网。重跑时换一个新目录名即可。Linux 用户可以使用[英文版安装命令](README.md#try-it-offline)，在演示命令末尾加 `--language zh-CN`。
 
+## 打开本地论文库
+
+在 VS Code 终端运行以下命令，先用 7 天虚构日报体验。无需配置密钥或启动服务器。
+
+```powershell
+.\.venv\Scripts\researchgraph.exe dashboard --demo --open
+```
+
+使用下文的真实项目生成日报后，执行以下命令。已有其他项目时，替换配置文件路径即可。
+
+```powershell
+.\.venv\Scripts\researchgraph.exe dashboard --config .verify/demo/researchgraph.yaml --open
+```
+
+1. 在「论文库」输入标题、作者、关键词或编号，按主题筛选，点击论文名查看得分、推荐理由与阅读问题。
+2. 点击右侧书签添加收藏。「我的收藏」只保存在当前浏览器和文件位置。清除浏览数据、更换浏览器或移动文件可能丢失收藏。
+3. 在「科研日报」切换批次，查看当时的推荐清单。论文库按 arXiv 编号取最近一次推荐，趋势按 UTC 每天去重，以最新批次日期为截止日。横线表示没有日报，0 表示有日报但没有推荐。
+4. 新增日报后重新执行命令更新页面。省略 `--open` 可仅生成文件。演示文件为 `reports/demo.html`，真实快照为配置目录下的 `reports/library.html`。
+
+页面读取已生成的 `report.json`，不访问数据库或模型，不重新验证原始双文件的一致性。退出码 3 表示跳过了部分无效或不可读的日报目录。HTML 包含研究内容，请勿公开上传。点击原文链接会访问 arXiv。
+
 ## 1. 初始化真实项目
 
 完成上面的安装后，按系统选择一条命令。
