@@ -10,17 +10,36 @@ from .reporting.labels import label
 from .reporting.models import _clean
 
 
+def keyword_evidence(breakdown: object) -> tuple[list[str], str]:
+    """Return confirmed terms and whether the recorded hit structure is usable.
+
+    Valid entries are retained even when a sibling entry is malformed, so the
+    UI can show confirmed hits while warning that the count may be incomplete.
+    """
+    if breakdown is None:
+        return [], "missing"
+    if not isinstance(breakdown, dict):
+        return [], "malformed"
+    if "keywords" not in breakdown:
+        return [], "missing"
+    hits = breakdown["keywords"]
+    if not isinstance(hits, list):
+        return [], "malformed"
+    found = {}
+    malformed = False
+    for hit in hits:
+        term = hit.get("term") if isinstance(hit, dict) else None
+        if isinstance(term, str) and term.strip():
+            key = " ".join(term.split()).lower()
+            found[key] = key
+        else:
+            malformed = True
+    return list(found), "malformed" if malformed else "valid"
+
+
 def keywords(breakdown: dict | None) -> list[str]:
     """Count each matched phrase once per paper, regardless of case."""
-    found = {}
-    hits = (breakdown or {}).get("keywords")
-    if isinstance(hits, list):
-        for hit in hits:
-            term = hit.get("term") if isinstance(hit, dict) else None
-            if isinstance(term, str) and term.strip():
-                key = " ".join(term.split()).lower()
-                found[key] = key
-    return list(found)
+    return keyword_evidence(breakdown)[0]
 
 
 def claims(analysis: dict | None, state: str) -> list[dict]:

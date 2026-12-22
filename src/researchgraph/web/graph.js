@@ -24,24 +24,35 @@ function graphData(items, fictional) {
 }
 
 // A missing report is not a measured zero. Multiple runs of the same paper count once per term/day.
-function termWeek(history) {
+function termWeek(history,issues=[]) {
   if(!history.length) return [];
   const end=Date.parse(history[0].time.slice(0,10));
   const days=Array.from({length:7},(_,i)=>({
     date:new Date(end-(6-i)*86400000).toISOString().slice(0,10),
-    observed:false, partial:false, terms:new Map()
+    observed:false, partial:false, evidenceIssue:false, terms:new Map()
   }));
   for(const batch of history) {
     const day=days.find(d=>d.date===batch.time.slice(0,10));
     if(!day) continue;
     day.observed=true;
-    if(batch.incomplete) day.partial=true;
+    if(batch.collection_status?batch.collection_status!=="complete":batch.incomplete) day.partial=true;
+    if(!trendEvidenceUsable(trendKeywordEvidence([batch]).state)) day.evidenceIssue=true;
     for(const p of batch.items) for(const term of p.keywords) {
       if(!day.terms.has(term)) day.terms.set(term,new Set());
       day.terms.get(term).add(p.paper_id);
     }
   }
+  for(const issue of issues) {
+    const day=days.find(entry=>entry.date===issue.date);
+    if(day) day.partial=true;
+  }
   return days;
+}
+
+function trendHotspotValue(day,term) {
+  if(!day.observed) return null;
+  const count=day.terms.get(term)?.size||0;
+  return day.evidenceIssue&&count===0?null:count;
 }
 
 function authorMatches(items,center) {
@@ -65,7 +76,10 @@ function exportGraph() {
 }
 
 function hotspots() {
-  const terms=hotTerms(papers), days=termWeek(batches), box=$("hotspots");
+  const issues=typeof data!=="undefined"&&Array.isArray(data.issues)?data.issues:[];
+  const quality=trendKeywordWarning(batches,issues),qualityBox=$("hotspotQuality");
+  if(qualityBox) { qualityBox.hidden=!quality; qualityBox.textContent=quality; }
+  const terms=hotTerms(papers), days=termWeek(batches,issues), box=$("hotspots");
   box.replaceChildren();
   if(!terms.length) return box.append(el("p","empty","暂无匹配的关键词。"));
   $("weekLabel").textContent=days[0].date+" 至 "+days[6].date.slice(5)+" · UTC";
@@ -80,12 +94,15 @@ function hotspots() {
       $("count").scrollIntoView({block:"center"});
     });
     const series=el("span","series");
-    const values=days.map(d=>d.observed?(d.terms.get(term)?.size||0):null);
+    const values=days.map(d=>trendHotspotValue(d,term));
     const max=Math.max(1,...values);
     days.forEach((d,i)=>{
-      const count=values[i], label=count===null?"–":String(count)+(d.partial?"*":"");
+      const count=values[i], uncertain=d.observed&&d.evidenceIssue&&count===null;
+      const label=count===null?(uncertain?"?":"–"):String(count)+(d.partial||d.evidenceIssue?"*":"");
       const cell=el("span",null,label);
-      cell.title=d.date+" · "+(count===null?"无日报":count+" 篇"+(d.partial?"（不完整）":""));
+      cell.title=d.date+" · "+(count===null
+        ?(uncertain?"关键词证据不完整，不能确认零命中":"无日报")
+        :count+" 篇"+(d.evidenceIssue?"（仅已确认命中，关键词证据可能不完整）":d.partial?"（不完整）":""));
       cell.setAttribute("aria-label",cell.title);
       const bar=el("i");
       bar.style.height=(17*count/max)+"px";
@@ -99,6 +116,7 @@ function hotspots() {
 
 function researchGraph() {
   hotspots();
+  renderTermTrends(batches,typeof data!=="undefined"&&Array.isArray(data.issues)?data.issues:[]);
   const select=$("focus");
   if(!select.options.length) for(const p of papers) select.add(new Option(p.title,p.paper_id));
   select.disabled=$("relationMode").disabled=$("exportGraph").disabled=!papers.length;

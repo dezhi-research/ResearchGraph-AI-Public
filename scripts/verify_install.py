@@ -50,6 +50,7 @@ def inspect_archives(folder):
             "web/library.js",
             "web/graph.css",
             "web/graph.js",
+            "web/trends.js",
             "web/canvas.js",
             "web/studio.js",
             "web/studio.css",
@@ -66,6 +67,10 @@ def inspect_archives(folder):
             if not member.isfile():
                 raise ValueError("Unexpected archive link")
             audit(member.name, z.extractfile(member).read())
+        names = {member.name for member in z}
+        for required in ("tests/trends.cjs", "tests/trends-ui.cjs", "web/trends.js"):
+            if not any(name.endswith("/" + required) for name in names):
+                raise ValueError(f"Missing source-distribution member: {required}")
     return wheel.resolve()
 
 
@@ -75,6 +80,8 @@ from pathlib import Path
 import researchgraph
 from researchgraph.config import load_settings
 from researchgraph.storage import SQLiteRepository
+from researchgraph.dashboard import render_page
+from researchgraph.studio import Studio
 assert Path(researchgraph.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
 assert not load_settings(Path('researchgraph.yaml')).llm.enabled
 repo=SQLiteRepository(Path('data/check.sqlite3'))
@@ -83,6 +90,15 @@ repo.initialize()
 with sqlite3.connect(repo.path) as db:
     assert db.execute('PRAGMA user_version').fetchone()[0]==3
     assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+for live in (False, True):
+    html=render_page({'studio': True} if live else {'batches': [], 'demo': False}, live=live)
+    assert 'id="trendList"' in html and 'function trendComparison(' in html
+    assert 'TREND_SCOPE_CHANGED' in html
+demo=Path('reports/demo.html').read_text(encoding='utf-8')
+assert 'id="recommendationTrends"' in demo and 'renderTermTrends(' in demo
+state=Studio(Path('studio-verify.yaml'), demo=True).state()
+assert len(state['batches']) == 14 and state['issues'] == []
+assert all('collection_status' in batch for batch in state['batches'])
 print('Installed wheel, CLI, template and migrations OK',researchgraph.__version__)
 """
 

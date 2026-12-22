@@ -40,7 +40,7 @@ def test_demo_and_empty_local(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["dashboard", "--demo"]) == 0
     demo = content(tmp_path / "reports/demo.html")
-    assert len(demo["batches"]) == 7
+    assert len(demo["batches"]) == 14
     assert len({p["paper_id"] for b in demo["batches"] for p in b["items"]}) == 12
     assert main(["dashboard"]) == 0
     local = content(tmp_path / "reports/library.html")

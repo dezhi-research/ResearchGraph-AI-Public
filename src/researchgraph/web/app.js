@@ -248,7 +248,7 @@ function render() {
   if(welcome) return;
   if(page==="daily") return daily();
   if(page==="graph") {
-    $("subtitle").textContent="探索论文、作者署名、主题和关键词。连线不代表引用关系。";
+    $("subtitle").textContent="浏览个人推荐库的论文关系与关键词变化；不代表整个学术界的研究热度。连线不代表引用关系。";
     return researchGraph();
   }
   const q=$("search").value.trim().toLowerCase(), topic=$("topic").value;

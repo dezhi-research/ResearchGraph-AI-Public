@@ -4,7 +4,7 @@ const vm=require("node:vm");
 const fs=require("node:fs");
 const path=require("node:path");
 const ctx=vm.createContext({});
-for(const file of ["library.js","graph.js","canvas.js"]) {
+for(const file of ["library.js","trends.js","graph.js","canvas.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../src/researchgraph/web",file),"utf8"),ctx);
 }
 const make=(paper_id,authors,topics,keywords,score)=>({
@@ -42,6 +42,16 @@ assert.equal(week[6].terms.get("one").size,1);
 assert.equal(week[6].terms.get("a").size,2);
 assert.equal(week[6].partial,true);
 assert.equal(ctx.termWeek([]).length,0);
+const uncertainDay=ctx.termWeek([{time:"2026-01-02T01:00:00Z",incomplete:false,
+  items:[{...a,keyword_evidence:"missing"}]}]);
+assert.equal(uncertainDay[6].evidenceIssue,true);
+assert.equal(uncertainDay[6].terms.get("one").size,1);
+assert.equal(ctx.trendHotspotValue(uncertainDay[6],"one"),1);
+assert.equal(ctx.trendHotspotValue(uncertainDay[6],"absent"),null);
+const confirmedDay=ctx.termWeek([{time:"2026-01-02T01:00:00Z",incomplete:false,
+  items:[{...a,keyword_evidence:"valid"}]}]);
+assert.equal(confirmedDay[6].evidenceIssue,false);
+assert.equal(ctx.trendHotspotValue(confirmedDay[6],"absent"),0);
 const many=make("large",Array.from({length:500},(_,i)=>"Author "+i),[],[],1);
 assert.equal(ctx.graphData([many],false).edges.length,500);
 // Exercise the view handlers with a minimal offline DOM. Geometry is checked in logical pixels.
@@ -83,6 +93,7 @@ Object.assign(ctx,{
 });
 ctx.researchGraph();
 assert.equal(get("neighbors").children.length,2);
+assert.match(get("hotspotQuality").textContent,/数据质量风险/);
 const host=get("network"), plane=()=>host.children[0];
 const center=()=>plane().children.find(b=>b.className?.includes("central"));
 center().onclick();

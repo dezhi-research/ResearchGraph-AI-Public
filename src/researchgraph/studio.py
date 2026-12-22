@@ -111,7 +111,10 @@ class Studio:
 
     def state(self):
         with self.lock:
-            batches, skipped = (_demo(), 0) if self.demo else _read(self.root / "reports")
+            issues: list[dict[str, str]] = []
+            batches, skipped = (
+                (_demo(), 0) if self.demo else _read(self.root / "reports", issues)
+            )
             if not self.demo and batches and self.library.is_file():
                 attach_abstracts(self.root, batches)
             self.known = {p["paper_id"] for b in batches for p in b["items"]}
@@ -125,6 +128,7 @@ class Studio:
             return dict(
                 batches=batches,
                 skipped=skipped,
+                issues=issues,
                 demo=self.demo,
                 key="studio",
                 busy=self.busy,

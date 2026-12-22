@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.1.0.dev23
+
+- Added a seven-day versus previous-seven-day comparison of keywords in locally recommended papers, with distinct-paper counts, absolute and relative change, small-sample warnings, support lists, independent collection/AI status and explicit UTC cutoffs. No database migration or model access is required.
+- Hardened the comparison against changed query lookback lengths, mixed lookback lengths, missing vs zero windows, empty editions masking AI outcomes, and delayed report generation being mistaken for cutoff-day completion.
+- Added keyword-evidence completeness checks that retain confirmed hits but suppress changes when breakdown details are missing, malformed or legacy-unknown; distinguished true zero recommendations from zero hits; detected same-length historical backfills relative to report start; and made unreadable day directories a dated quality issue instead of a dashboard failure.
+- Rejected empty keyword arrays on reported `keyword-v3` recommendations as a semantic evidence anomaly while retaining legitimate zero-hit terms and historical-ranker uncertainty; blocked comparisons on unconfirmed time anchors and impossible ISO dates; aligned the old daily hotness chart and its tooltips with keyword-evidence quality.
+- Added query-scope, ranker-version and threshold-metadata checks, collection-versus-AI state and UTC-day-finality notices, date-level damaged-report warnings, legacy report compatibility and a fourteen-day fictional demo.
+
 ### 0.1.0.dev22
 
 - Added a local graph of papers, author names, topics and matched keywords, with draggable nodes, zoom, recentering and a full-library JSON export.

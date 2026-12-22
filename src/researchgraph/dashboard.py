@@ -14,7 +14,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, StrictInt
 
-from .insights import attach_abstracts, claims, keywords
+from .insights import attach_abstracts, claims, keyword_evidence
 
 _MARK = "<!doctype html><!-- ResearchGraph local dashboard v1 -->"
 _ARXIV = re.compile(r"(?:[0-9]{4}\.[0-9]{4,5}|[a-zA-Z][a-zA-Z0-9.-]{0,63}/[0-9]{7})")
@@ -39,7 +39,11 @@ class Paper(BaseModel):
 
     def project(self):
         item = self.model_dump(mode="json", exclude={"paper_url", "breakdown", "analysis"})
-        item["keywords"] = keywords(self.breakdown)
+        terms, evidence = keyword_evidence(self.breakdown)
+        item["keywords"] = terms
+        item["keyword_evidence"] = (
+            evidence if "breakdown" in self.model_fields_set else "unknown"
+        )
         item["claims"] = claims(self.analysis, self.analysis_state)
         suffix = f"v{self.version_no}" if self.version_no else ""
         expected = f"https://arxiv.org/abs/{self.paper_id}{suffix}"
@@ -61,6 +65,51 @@ class Brief(BaseModel):
     items: list[Paper]
     warnings: list[str]
     incomplete: StrictBool
+    # Optional view-only metadata. Older report-v1 files may not contain it.
+    generated_at: AwareDatetime | None = None
+    coverage: str | None = None
+    ranker_version: str | None = None
+    query: dict | None = None
+
+    def collection_status(self) -> str:
+        """Keep collection coverage separate from the legacy combined flag."""
+        if self.coverage == "complete":
+            return "complete"
+        if self.coverage in {"partial", "truncated", "failed"}:
+            return "incomplete"
+        return "unknown"
+
+    def analysis_status(self) -> tuple[str, dict[str, int]]:
+        """Read explicit per-item states; never infer a missing state from its default."""
+        groups = {
+            "complete": {"success", "cached"},
+            "not_requested": {"not_requested"},
+            "disabled": {"disabled"},
+            "incomplete": {"failed", "budget_exhausted", "no_abstract", "pending"},
+        }
+        counts = {
+            name: 0
+            for name in ("complete", "not_requested", "disabled", "incomplete", "unknown")
+        }
+        if not self.items:
+            return "not_applicable", counts
+        for paper in self.items:
+            state = paper.analysis_state if "analysis_state" in paper.model_fields_set else None
+            group = next((name for name, values in groups.items() if state in values), None)
+            counts[group or "unknown"] += 1
+        if counts["incomplete"]:
+            return "incomplete", counts
+        if counts["unknown"]:
+            return "unknown", counts
+        if counts["complete"] == len(self.items):
+            return "complete", counts
+        if counts["complete"]:
+            return "partial", counts
+        if counts["not_requested"] == len(self.items):
+            return "not_requested", counts
+        if counts["disabled"] == len(self.items):
+            return "disabled", counts
+        return "optional-mixed", counts
 
     def project(self, folder: Path):
         instant = self.started_at.astimezone(UTC)
@@ -72,13 +121,59 @@ class Brief(BaseModel):
             or len({p.paper_id for p in self.items}) != len(self.items)
         ):
             raise ValueError("Inconsistent report")
+        query = self.query if isinstance(self.query, dict) else {}
+        query_hash = query.get("query_hash")
+        source = query.get("source")
+        window_start = query.get("window_start")
+        window_end = query.get("window_end")
+        legacy = not any(
+            isinstance(value, str) and value
+            for value in (query_hash, source, self.ranker_version, window_start, window_end)
+        )
+        projected_items = []
+        for paper in self.items:
+            item = paper.project()
+            if (
+                item["keyword_evidence"] == "unknown"
+                and not legacy
+                and "breakdown" not in paper.model_fields_set
+            ):
+                item["keyword_evidence"] = "missing"
+            # RankedBatch.recommendations requires keyword hits for keyword-v3.
+            # An otherwise well-formed empty list on a recommended item conflicts
+            # with that invariant. Older rankers may allow it, so we preserve the
+            # item but leave its empty evidence unconfirmed.
+            if item["keyword_evidence"] == "valid" and not item["keywords"]:
+                if self.ranker_version == "keyword-v3":
+                    item["keyword_evidence"] = "inconsistent"
+                elif isinstance(self.ranker_version, str) and self.ranker_version:
+                    item["keyword_evidence"] = "uncertain"
+                else:
+                    item["keyword_evidence"] = "unknown"
+            projected_items.append(item)
+        analysis_status, analysis_counts = self.analysis_status()
         return {
             "id": str(self.run_id),
             "time": instant.isoformat(),
+            "generated_at": (
+                self.generated_at.astimezone(UTC).isoformat() if self.generated_at else None
+            ),
             "candidates": self.stats.candidates,
-            "items": [p.project() for p in self.items],
+            "items": projected_items,
             "warnings": self.warnings,
             "incomplete": self.incomplete,
+            "collection_status": self.collection_status(),
+            "analysis_status": analysis_status,
+            "analysis_counts": analysis_counts,
+            "scope": {
+                "query_hash": query_hash if isinstance(query_hash, str) else None,
+                "source": source if isinstance(source, str) else None,
+                "ranker_version": (
+                    self.ranker_version if isinstance(self.ranker_version, str) else None
+                ),
+                "window_start": window_start if isinstance(window_start, str) else None,
+                "window_end": window_end if isinstance(window_end, str) else None,
+            },
         }
 
 
@@ -86,7 +181,7 @@ def _linked(path: Path) -> bool:
     return path.is_symlink() or path.resolve() != path
 
 
-def _read(reports: Path) -> tuple[list[dict], int]:
+def _read(reports: Path, issues: list[dict[str, str]] | None = None) -> tuple[list[dict], int]:
     batches = []
     skipped = 0
     if reports.exists():
@@ -95,8 +190,17 @@ def _read(reports: Path) -> tuple[list[dict], int]:
                 continue
             if _linked(day) or not day.is_dir():
                 skipped += 1
+                if issues is not None:
+                    issues.append({"date": day.name, "code": "day_unavailable"})
                 continue
-            for folder in day.iterdir():
+            try:
+                folders = list(day.iterdir())
+            except OSError:
+                skipped += 1
+                if issues is not None:
+                    issues.append({"date": day.name, "code": "day_unavailable"})
+                continue
+            for folder in folders:
                 if folder.name.startswith("."):
                     continue
                 path = folder / "report.json"
@@ -107,6 +211,8 @@ def _read(reports: Path) -> tuple[list[dict], int]:
                     batches.append(report.project(folder))
                 except (ValueError, OSError, OverflowError, RecursionError, RuntimeError):
                     skipped += 1
+                    if issues is not None:
+                        issues.append({"date": day.name, "code": "report_invalid"})
     batches.sort(key=lambda b: (b["time"], b["id"]), reverse=True)
     return batches, skipped
 
@@ -133,22 +239,47 @@ _CATALOG = (
 
 
 def _demo() -> list[dict]:
+    """Fourteen fictional editions with stable scope and explicit coverage."""
+    # Each row has seven previous-window days followed by seven current days.
+    # The series intentionally includes growth, a decline to zero, small samples,
+    # a zero baseline and a term with enough support for a normal comparison.
+    frequencies = {
+        "temporal graph": [1, 0, 1, 0, 1, 0, 0, 1, 1, 2, 0, 1, 1, 2],
+        "link prediction": [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        "graph learning": [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        "domain shift": [1, 1, 0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1, 1],
+        "foundation models": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
+    }
+    offsets = {
+        "temporal graph": 0,
+        "link prediction": 4,
+        "graph learning": 7,
+        "domain shift": 2,
+        "foundation models": 9,
+    }
     batches = []
-    for i, count in enumerate((5, 3, 6, 4, 2, 4, 3)):
-        day = datetime(2026, 6, 12, 9, tzinfo=UTC) - timedelta(days=i)
+    for i in range(13, -1, -1):
+        day = datetime(2026, 6, 12, 9, tzinfo=UTC) - timedelta(days=13 - i)
+        day_keywords: dict[int, list[str]] = {}
+        for term, counts in frequencies.items():
+            # Number each term independently inside its seven-day window. This
+            # keeps a term's demo paper IDs unique within a window and lets two
+            # terms point at the same fictional paper without double-counting it.
+            window_start = 0 if i < 7 else 7
+            serial = sum(counts[window_start:i])
+            for _ in range(counts[i]):
+                idx = (offsets[term] + serial) % len(_CATALOG)
+                day_keywords.setdefault(idx, []).append(term)
+                serial += 1
         items = []
-        for j in range(count):
-            idx = (2 * i + j) % len(_CATALOG)
+        for idx in sorted(day_keywords):
             title, authors, topic = _CATALOG[idx]
-            term = ("temporal graph", "link prediction", "domain shift", "graph learning")[
-                idx % 4
-            ]
-            abstract = f"虚构摘要。该示例围绕{topic}，展示如何追踪关键词 {term}。"
+            terms = list(dict.fromkeys(day_keywords[idx]))
+            abstract = f"虚构摘要。该示例围绕{topic}，展示如何追踪关键词 {'、'.join(terms)}。"
             items.append(
                 dict(
-                    keywords=list(
-                        dict.fromkeys([term, ("graph learning", "transfer learning")[idx % 2]])
-                    ),
+                    keywords=terms,
+                    keyword_evidence="valid",
                     abstract=abstract,
                     analysis_state="disabled",
                     claims=[],
@@ -168,10 +299,27 @@ def _demo() -> list[dict]:
             dict(
                 id=f"demo-{i + 1}",
                 time=day.isoformat(),
-                candidates=(16, 11, 19, 14, 8, 13, 10)[i],
+                generated_at=(day + timedelta(days=1, hours=1)).isoformat(),
+                candidates=len(items) + 5,
                 items=sorted(items, key=lambda p: -p["score"]),
                 warnings=[],
                 incomplete=False,
+                collection_status="complete",
+                analysis_status="disabled",
+                analysis_counts={
+                    "complete": 0,
+                    "not_requested": 0,
+                    "disabled": len(items),
+                    "unknown": 0,
+                    "incomplete": 0,
+                },
+                scope={
+                    "query_hash": "demo-local-recommendations-v1",
+                    "source": "arxiv",
+                    "ranker_version": "keyword-v3",
+                    "window_start": (day - timedelta(days=7)).isoformat(),
+                    "window_end": day.isoformat(),
+                },
             )
         )
     return batches
@@ -184,16 +332,22 @@ def build_dashboard(
     reports = root / "reports"
     if _linked(reports):
         raise ValueError("Linked reports directory")
-    batches, skipped = (_demo(), 0) if demo else _read(reports)
+    issues: list[dict[str, str]] = []
+    batches, skipped = (_demo(), 0) if demo else _read(reports, issues)
     if with_abstracts:
         if demo:
             raise ValueError("Demo cannot read a local database")
         attach_abstracts(root, batches)
-    return write_dashboard(reports, batches, skipped, demo=demo)
+    return write_dashboard(reports, batches, skipped, demo=demo, issues=issues)
 
 
 def write_dashboard(
-    reports: Path, batches: list[dict], skipped: int, *, demo: bool = False
+    reports: Path,
+    batches: list[dict],
+    skipped: int,
+    *,
+    demo: bool = False,
+    issues: list[dict[str, str]] | None = None,
 ) -> tuple[Path, int, int]:
     """Render already projected snapshots. Never pass raw database rows or model output."""
     if _linked(reports):
@@ -206,7 +360,9 @@ def write_dashboard(
             if current.read(len(_MARK)) != _MARK.encode():
                 raise FileExistsError("Unrelated file")
     key = hashlib.sha256(str(folder).encode()).hexdigest()[:24]
-    html = render_page(dict(batches=batches, skipped=skipped, demo=demo, key=key))
+    html = render_page(
+        dict(batches=batches, skipped=skipped, demo=demo, key=key, issues=issues or [])
+    )
     reports.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=reports, delete=False) as temp:
         tmp = Path(temp.name)
@@ -225,7 +381,7 @@ def render_page(data: dict, *, live: bool = False) -> str:
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
     script = "\n".join(
         assets.joinpath(name).read_text(encoding="utf-8")
-        for name in ("library.js", "graph.js", "canvas.js", "studio.js", "app.js")
+        for name in ("library.js", "trends.js", "graph.js", "canvas.js", "studio.js", "app.js")
     )
     script = (
         "(async () => {\n"

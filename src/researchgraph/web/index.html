@@ -65,8 +65,18 @@
 <div id="method"></div><div id="relationCount" aria-live="polite"></div><div id="neighbors"></div>
 </section>
 <section class="panel hot"><h2>研究热点</h2><p>全库命中篇数 · 点击筛选论文</p>
-<p id="weekLabel"></p><p>近七日每天去重，柱高按各词峰值缩放。– 表示无日报，* 表示日报不完整。</p><div id="hotspots"></div></section>
-</div></section>
+<p id="weekLabel"></p><p>近七日每天去重，柱高按各词峰值缩放。– 表示无日报，* 表示已确认命中或覆盖不完整，? 表示关键词证据不完整、不能确认零命中。</p><p id="hotspotQuality" class="trend-warning" hidden></p><div id="hotspots"></div></section>
+</div>
+<section id="recommendationTrends" class="panel trends" aria-labelledby="trendTitle">
+<div class="trend-heading">
+<div><span class="trend-eyebrow">个人推荐库</span><h2 id="trendTitle">推荐关键词 · 七日对比</h2></div>
+<p>只统计本机日报中已经入选推荐的论文，不代表整个学术界的研究热度。同一窗口内，同一关键词对应的同一基础论文 ID 只计一次。</p>
+</div>
+<div id="trendMeta" class="trend-meta"></div>
+<div id="trendNotices" class="trend-notices"></div>
+<div id="trendList" class="trend-list" aria-live="polite"></div>
+</section>
+</section>
 <noscript>请在浏览器中启用 JavaScript 以查看本地论文库。</noscript>
 </main>
 <footer class="wrap"><span>ResearchGraph AI</span><span>离线快照 · 仅保存在本机</span></footer>
