@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
@@ -56,6 +56,7 @@ def _arguments(argv):
         "analyze": "Analyze recommendations. Enabled model calls may incur charges.",
         "report": "Publish or verify the two local files. No network calls.",
         "run": "Fetch, rank, optionally analyze (may cost money), then publish.",
+        "schedule": "Manage the optional Windows daily task and its local run history.",
     }.items():
         sub = actions.add_parser(
             name, help=help_text, description=help_text, allow_abbrev=False
@@ -78,6 +79,27 @@ def _arguments(argv):
                 type=date.fromisoformat,
                 metavar="YYYY-MM-DD",
                 help="Fetch one past UTC publication day separately from rolling trends.",
+            )
+        elif name == "schedule":
+            sub.add_argument(
+                "action",
+                choices=["status", "install", "disable", "enable", "remove", "run"],
+                help=(
+                    "Query, preview/install, enable/disable/remove, "
+                    "or run the internal daily job."
+                ),
+            )
+            sub.add_argument("--at", metavar="HH:MM", help="Local wall-clock time for --daily.")
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument(
+                "--dry-run", action="store_true", help="Preview only; no task changes."
+            )
+            mode.add_argument("--confirm", action="store_true", help="Confirm a task write.")
+            sub.add_argument(
+                "--trigger",
+                choices=["unknown", "scheduled", "missed", "manual", "retry"],
+                default="unknown",
+                help="Internal trigger label for `schedule run` (default unknown).",
             )
         elif name == "studio":
             sub.add_argument(
@@ -122,12 +144,142 @@ def _warn(message: str):
     print(redact(message), file=sys.stderr)
 
 
+def _schedule(args, config: Path, *, collector, clock, scheduler, local_timezone=None) -> int:
+    from . import scheduling
+
+    action = args.action
+    if action != "run" and args.trigger != "unknown":
+        _warn("Only `schedule run` accepts --trigger.")
+        return 2
+    if action == "install":
+        if args.at is None:
+            _warn("Install needs --at HH:MM.")
+            return 2
+        try:
+            scheduling.parse_clock(args.at)
+        except ValueError:
+            _warn("Use a strict local time in 24-hour HH:MM form.")
+            return 2
+        if not args.dry_run and not args.confirm:
+            _warn("Preview with --dry-run, or explicitly write with --confirm.")
+            return 2
+    else:
+        if args.at is not None or args.dry_run:
+            _warn("Only `schedule install` accepts --at and --dry-run.")
+            return 2
+    if action not in {"install", "status", "run"} and not args.confirm:
+        _warn("Task changes require --confirm.")
+        return 2
+    if action == "status" and args.confirm:
+        _warn("Status is read-only; --confirm is not accepted.")
+        return 2
+    if action == "run" and args.confirm:
+        _warn("Run does not accept --confirm.")
+        return 2
+    if action == "run":
+        try:
+            code, record = scheduling.run_scheduled(
+                config,
+                collector=collector,
+                clock=clock,
+                trigger=args.trigger,
+            )
+        except (OSError, ValueError, scheduling.SchedulerError):
+            _warn("Scheduled collection could not start. Check local state and journal.")
+            return 1
+        if record.get("result") == "not_run":
+            _warn("Missing or invalid configuration. No default configuration was created.")
+        print(json.dumps(record, ensure_ascii=False, sort_keys=True))
+        return code
+    if scheduler is None:
+        scheduler = scheduling.default_scheduler()
+    try:
+        if action == "status":
+            view = scheduling.status_schedule(
+                config,
+                scheduler=scheduler,
+                clock=clock,
+                local_timezone=local_timezone,
+            )
+            view["config"] = redact(str(config))
+            print(json.dumps(view, ensure_ascii=False, sort_keys=True))
+            return 0 if view["state"] in {"enabled", "disabled", "not_installed"} else 1
+        if action == "install" and args.dry_run:
+            preview = scheduling.preview_schedule(
+                config,
+                args.at,
+                scheduler=scheduler,
+                clock=clock,
+                local_timezone=local_timezone,
+            )
+            preview["config"] = redact(preview["config"])
+            print(json.dumps(preview, ensure_ascii=False, sort_keys=True))
+            return 0
+        if action == "install":
+            view = scheduling.install_schedule(
+                config,
+                args.at,
+                scheduler=scheduler,
+                clock=clock,
+                local_timezone=local_timezone,
+            )
+            print(json.dumps({"action": "install", **view}, ensure_ascii=False, sort_keys=True))
+            return 0
+        if action in {"disable", "enable"}:
+            view = scheduling.set_task_enabled(
+                config,
+                action == "enable",
+                scheduler=scheduler,
+                clock=clock,
+                local_timezone=local_timezone,
+            )
+            print(json.dumps({"action": action, **view}, ensure_ascii=False, sort_keys=True))
+            return 0
+        view = scheduling.remove_schedule(
+            config,
+            scheduler=scheduler,
+            clock=clock,
+            local_timezone=local_timezone,
+        )
+        print(json.dumps({"action": "remove", **view}, ensure_ascii=False, sort_keys=True))
+        return 0
+    except scheduling.SchedulerConflict:
+        _warn("Task ownership or its exact action could not be verified; no change made.")
+        return 1
+    except scheduling.SchedulerOutdated:
+        _warn(
+            "This task uses an older launcher. Run schedule install --at HH:MM --confirm "
+            "to upgrade it before enabling."
+        )
+        return 1
+    except scheduling.SchedulerChanged:
+        _warn("The task changed during verification; no write was made. Check status again.")
+        return 1
+    except scheduling.SchedulerUnverified:
+        _warn(
+            "The scheduler write was attempted, but the resulting task could not be confirmed. "
+            "Check schedule status; do not assume the change was applied."
+        )
+        return 1
+    except scheduling.SchedulerUnavailable:
+        _warn("Windows Task Scheduler is unavailable on this platform.")
+        return 1
+    except scheduling.SchedulerError:
+        _warn("Task Scheduler request failed and its result is unconfirmed. Check status.")
+        return 1
+    except (ValueError, OSError, TypeError, RecursionError, OverflowError):
+        _warn("Missing or invalid configuration. No default configuration was created.")
+        return 2
+
+
 def main(
     argv: list[str] | None = None,
     *,
     collector: Collector | None = None,
     provider: LLMProvider | None = None,
     clock: Callable[[], datetime] = utc_now,
+    scheduler=None,
+    local_timezone: tzinfo | None = None,
 ) -> int:
     """Run exactly the requested stages. Never interpolate external exception messages."""
     try:
@@ -157,6 +309,15 @@ def main(
         _warn(f'Next: researchgraph {action} --config "{args.config}"{suffix}')
 
     try:
+        if command == "schedule":
+            return _schedule(
+                args,
+                config,
+                collector=collector,
+                clock=clock,
+                scheduler=scheduler,
+                local_timezone=local_timezone,
+            )
         if command == "history" and not (args.daily or args.backfill):
             from .history import snapshot
 
@@ -170,7 +331,14 @@ def main(
                 _warn("Invalid port. Choose a value from 0 to 65535.")
                 return 2
             try:
-                return serve(config, demo=args.demo, port=args.port, launch=args.open)
+                return serve(
+                    config,
+                    demo=args.demo,
+                    port=args.port,
+                    launch=args.open,
+                    scheduler=scheduler,
+                    local_timezone=local_timezone,
+                )
             except (ValueError, OSError):
                 _warn("Studio unavailable. Check configuration, local directory and port.")
                 return 1

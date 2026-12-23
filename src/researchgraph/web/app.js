@@ -160,6 +160,16 @@ function showHistory() {
   if(latest&&days[0].state==="uncertain")
     root.append(el("p",null,"最近日常采集 "+latest+" · 请检查采集覆盖和日报文件。"));
   root.append(info);
+  if(scheduleShouldRender(live,demo,data.schedule)) {
+    const summary=scheduleSummary(data.schedule),box=el("div","schedule-status");
+    box.append(el("strong",null,"每日自动采集 · "+summary.state));
+    for(const [label,value] of summary.rows) box.append(el("p",null,label+"："+value));
+    const failures=el("ul");
+    for(const reason of summary.failures) failures.append(el("li",null,reason));
+    box.append(el("p",null,"近期失败原因："),failures,el("p",null,summary.guidance),
+      el("pre",null,summary.commands.join("\n")),el("p",null,summary.note));
+    root.append(box);
+  }
 }
 showHistory();
 trend();

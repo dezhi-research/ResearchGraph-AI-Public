@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.1.0.dev27
+
+- Added optional Windows Task Scheduler daily collection via `researchgraph schedule` (status, preview, explicit install/enable/disable/remove), with per-config identity, ownership checks, current-user least-privilege execution, missed-run catch-up and a bounded two-retry policy over the existing daily history path.
+- Added a bounded, atomic, privacy-safe local run journal under the ignored data directory, with UTC timestamps, outcome/recommended counts, retry/trigger labels, fixed error categories and stale-run recovery.
+- Studio now shows local schedule state and recent failure categories without exposing task names/paths or adding browser commands. Static HTML and demo output never query or include Task Scheduler information.
+- Fixed installed task startup to use the packaged `researchgraph.cli` module in isolated mode and kept interpreter paths symlink-preserving; extended install verification to execute the generated command against a missing config. Reinstalling an unchanged enabled or disabled task is a no-op, time changes preserve disabled state, ownership checks cover the exact unique action/principal/trigger, stale launchers require an explicit upgrade, and optimistic rechecks reject replaced tasks.
+- Isolated schedule journals and locks by opaque normalized config identity, ignored legacy shared journals, and made active invocations keep their own IDs/results during overlap and conflict.
+- Resolved Windows task identities through SID comparison or actual NTAccount-to-SID translation in both queries and write guards; short names work without accepting same-name foreign accounts. Disabled installs/updates now register with `-Disable` in one write, and all install/enable/disable/remove writes are read back and must match the requested definition/state or return a non-confirmed error.
+- Fixed scheduled-time comparison for native Windows UTC boundaries: complete ISO instants are converted to the system local timezone, timezone-less local boundaries stay wall time, invalid/non-whole-minute values fail closed, and the unregistered trigger is assigned an explicit local `StartBoundary`.
+
 ### 0.1.0.dev26
 
 - Added a read-only local history summary, model-free daily collection with verified reuse and resumable publication, and single-day arXiv backfill using the existing SQLite archive.

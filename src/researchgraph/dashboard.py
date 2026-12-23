@@ -429,6 +429,7 @@ def render_page(data: dict, *, live: bool = False) -> str:
             "graph.js",
             "canvas.js",
             "studio.js",
+            "schedule.js",
             "app.js",
         )
     )

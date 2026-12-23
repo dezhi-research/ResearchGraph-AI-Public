@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "researchgraph-ai"
-version = "0.1.0.dev26"
+version = "0.1.0.dev27"
 description = "Local research tracking with versioned evidence and reproducible runs"
 readme = "README.md"
 license = "MIT"

@@ -25,6 +25,10 @@ class CollectionInputError(ValueError):
 class ReportIntegrityError(Exception):
     """An existing publication could not be verified; no retry was attempted."""
 
+    def __init__(self, run_id: UUID | None = None):
+        super().__init__()
+        self.run_id = run_id
+
 
 def archive_day(query: dict, started: datetime, *, allow_boundary: bool = False) -> str | None:
     """Recognize a completed UTC calendar-day query, never backdate its run."""
@@ -384,6 +388,7 @@ def collect(root: Path, settings: Settings, day: date | None, *, collector, cloc
         )
         # Freeze the first clock read for both the idempotency key and the query.
         ticks = [now]
+        seen: list[UUID] = []
         pipe = Pipeline(
             root,
             repo,
@@ -392,6 +397,7 @@ def collect(root: Path, settings: Settings, day: date | None, *, collector, cloc
             clock=lambda: ticks.pop() if ticks else clock(),
             intent=collection_intent,
             collection_locked=True,
+            selected=seen.append,
         )
         if existing is not None:
             try:
@@ -400,13 +406,13 @@ def collect(root: Path, settings: Settings, day: date | None, *, collector, cloc
                     pipe.rank(batch)
                 _, report = pipe.report(existing)
             except (KeyError, OSError, TypeError, ValueError):
-                raise ReportIntegrityError from None
+                raise ReportIntegrityError(existing) from None
             return existing, "reused", report.incomplete
         try:
             run = pipe.run(start, end)
         except (KeyError, OSError, TypeError, ValueError):
             if pipe.step == "report":
-                raise ReportIntegrityError from None
+                raise ReportIntegrityError(seen[-1] if seen else None) from None
             raise
         if run.report is None:
             return run.batch.spec.run_id, "failed", True

@@ -18,6 +18,7 @@ from .history import audit_published_reports
 from .insights import attach_abstracts
 from .pipeline import Pipeline
 from .reporting import GuardBusy
+from .scheduling import schedule_view, utc_now
 from .storage import SQLiteRepository
 
 MODELS = {
@@ -65,10 +66,21 @@ class Refusal(Exception):
 
 
 class Studio:
-    def __init__(self, config: Path, demo: bool = False, *, pipeline=Pipeline):
+    def __init__(
+        self,
+        config: Path,
+        demo: bool = False,
+        *,
+        pipeline=Pipeline,
+        scheduler=None,
+        local_timezone=None,
+    ):
+        self.config = config.expanduser().resolve()
         self.root = config.parent.resolve()
         self.demo = demo
         self.pipeline = pipeline
+        self.scheduler = scheduler
+        self.local_timezone = local_timezone
         self.lock = threading.RLock()
         self.busy = False
         self.ticket = secrets.token_urlsafe(24)
@@ -132,7 +144,7 @@ class Studio:
                 for pid in self.known
                 if "paper:" + pid in rows
             }
-            return dict(
+            state = dict(
                 batches=batches,
                 skipped=skipped,
                 issues=issues,
@@ -153,6 +165,15 @@ class Studio:
                     for m, v in MODELS.items()
                 },
             )
+            if not self.demo:
+                state["schedule"] = schedule_view(
+                    self.root,
+                    self.config,
+                    self.scheduler,
+                    utc_now(),
+                    local_timezone=self.local_timezone,
+                )
+            return state
 
     def dispatch(self, request):
         if not isinstance(request, dict):

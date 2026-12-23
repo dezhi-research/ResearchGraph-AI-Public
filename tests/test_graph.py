@@ -39,6 +39,7 @@ def test_embedded_graph(live):
         "trends-ui.cjs",
         "discover.cjs",
         "evolution.cjs",
+        "schedule.cjs",
     ],
 )
 def test_graph_logic(script):

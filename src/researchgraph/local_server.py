@@ -86,10 +86,16 @@ class LocalServer(ThreadingHTTPServer):
         pass
 
 
-def serve(config, *, demo, port, launch):
+def serve(config, *, demo, port, launch, scheduler=None, local_timezone=None):
     if not 0 <= port <= 65535:
         raise ValueError
-    with LocalServer(Studio(config, demo), port) as server:
+    if scheduler is None and not demo:
+        from .scheduling import default_scheduler
+
+        scheduler = default_scheduler()
+    with LocalServer(
+        Studio(config, demo, scheduler=scheduler, local_timezone=local_timezone), port
+    ) as server:
         url = f"http://{server.host}/#{server.key}"
         print(
             "Local studio. Keep this private link on this device. Ctrl+C to stop.", flush=True
