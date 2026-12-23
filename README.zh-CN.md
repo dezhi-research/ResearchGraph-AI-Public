@@ -1,14 +1,64 @@
 ![ResearchGraph AI — From arXiv to a ranked daily reading list](docs/assets/cover.svg)
 
-[![Offline checks](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml/badge.svg)](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
-[![MIT](https://img.shields.io/badge/License-MIT-07836c)](LICENSE)
-
 # ResearchGraph AI · 科研日报
 
 [English](README.md) · **简体中文** · [中文日报](examples/zh-CN/brief.md) · [JSON 样例](examples/zh-CN/brief.json) · [贡献指南](CONTRIBUTING.md)
 
-每天打开一份按研究方向排序的 arXiv 论文清单。你可以查看每篇论文命中了哪些短语、各项加了多少分，还可以用本地 SQLite 记录版本变化，重放某一天的报告。**默认关闭模型，无需 API 密钥。**
+ResearchGraph AI 帮助你按自己的研究方向，把新的 arXiv 论文整理成一份简短、能解释理由的每日阅读清单。你可以先看示例日报，再理清每篇论文为什么入选，沿着关键词探索论文关联，并在本地记下阅读笔记。普通每日采集不需要模型或 API 密钥。
+
+## 先体验，再决定是否安装
+
+如果已经有人给你一份生成好的演示页面，直接双击本地的单个 `index.html` 就能阅读，也可以放在任何静态网站的任意子路径中。它包含六十天**完全虚构**的示例日报：首屏点「查看今日示例日报」，再点「查看推荐理由」理解一篇论文为什么被推荐，或者进入「探索研究图谱」。这个演示不使用 CDN、外部字体或服务器请求，也没有采集、系统任务或模型操作入口。
+
+页面显示的是实际示例日期，不是浏览器当前日期；论文、作者和分数全部虚构。静态页面里的收藏与阅读笔记只属于当前浏览器和文件位置。浏览器不允许本地存储时仍可继续浏览，只是这些更改可能只在本次打开期间有效。演示页面不会读取你的报告、数据目录或配置。
+
+## 使用本地工作台
+
+第一次打开本地 Studio 时，可以先选「看示例日报」或「设置我的研究方向」。示例在单独的只读视图中展示，不读取或写入真实设置、笔记和采集数据；点「返回首次使用」可回到选择页。选方向时提供几个可直接修改的跨学科英文检索词示例，也支持完全自定义。普通模式只问研究方向、英文检索词和推荐篇数；分类、权重、回溯窗口、阈值与模型参数仍放在高级设置。重新编辑已保存的单方向配置会从保存值回填，不会重新预填示例；多个方向或含关键词组合的配置会直接进入完整设置，避免被简化表单压成一个方向。把草稿带入高级设置不会保存或更换会话票据，取消会回到原草稿。已有研究方向、YAML 或日报的老用户会直接回到正常工作台。
+
+只有在你打开「采集与日报」，核对即将发送的检索词、分类、时间窗口和明确显示的「AI 分析：关闭」状态，并再次确认后，才会向 arXiv 发出请求。首次成功后会提供「阅读第一份日报」。推荐 0 篇指的是已经生成的日报没有推荐论文，不等于查询失败或没有发布；采集不完整或完整性无法确认会单独提示。空结果、网络失败和存储不可用都会在页面里给出下一步，不会自动重发请求。
+
+## 数据去哪
+
+- 单文件静态演示只包含内置虚构数据，不联网，也不读取本机报告、配置、数据库或密钥。
+- Studio 只读写你的项目目录：已发布报告、本地论文库数据库，以及 `data/studio.sqlite3`（演示使用独立数据库）。Studio 不改写 YAML。
+- 普通 arXiv 采集只发送你确认过的检索请求；AI 分析默认关闭、每次单独选择，并要求在启动进程的环境中提供密钥。
+- 笔记、收藏、主题、已保存的研究方向都在本地。请勿分享私密会话链接、数据库或报告。
+
+## 正式发布说明（预留）
+
+目前还没有公开托管的演示地址、可安装的打包程序或正式 Release，也没有在线账户或浏览器托管后端。这里只说明如何从源码在本地构建和体验。将来发布时会把经过验证的安装程序与公开演示地址写在这里；现在不放占位链接，也不宣称已经上线。
+
+## 开发者：VS Code、Git、Python 与本地安装
+
+只有要从源码构建时才需要这一节。你需要 Git、Python 3.11 或以上，以及可选的 VS Code。安装 Python 依赖时可能访问软件包索引下载依赖；下面的演示构建本身离线运行。
+
+[![Offline checks](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml/badge.svg)](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
+[![MIT](https://img.shields.io/badge/License-MIT-07836c)](LICENSE)
+
+```sh
+git clone https://github.com/dezhi-research/ResearchGraph-AI-Public.git
+cd ResearchGraph-AI-Public
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe scripts/build_demo.py --out .verify/demo-site
+```
+
+**Linux 或 macOS**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/python scripts/build_demo.py --out .verify/demo-site
+```
+
+生成后直接双击 `.verify/demo-site/index.html`。输出目录必须为空，或者只包含上一次生成的 `index.html` 以供重建；无关文件永远不会被覆盖。源码仓库故意不提交生成的 HTML。
 
 ## 一篇论文为什么入选？
 
@@ -57,7 +107,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\researchgraph.exe studio --config .verify/demo/researchgraph.yaml --open
 ```
 
-1. 在「研究设置」增删方向，设置核心与辅助主题、关键词、分类、权重、回溯天数、推荐阈值和语言。关键词按行或逗号分隔。首次读取已有 YAML 或默认模板，之后使用保存在工作台中的偏好，不改写 YAML。自定义组合或权重引用的关键词仍须保留。
+1. 第一次使用时可以选择「看示例日报」进入隔离的虚构预览，或选择「设置我的研究方向」填写三个普通字段。新的引导配置不会继承内置作者主题、分类、最低分过滤或关键词组合。**研究设置**仍用于高级编辑：增删方向，设置核心与辅助主题、关键词、分类、权重、回溯天数、推荐阈值和语言。已保存的修改留在工作台、不改写 YAML；已有资料的用户直接进入正常工作台。
 2. 点击「采集与日报」核对关键词、分类和时间窗口。确认后向 arXiv 请求数据，完成排序和双格式日报。每次默认关闭模型，即使 CLI 的 YAML 允许分析。运行中不要重复提交。若断开连接，先刷新查看实际结果。
 3. 如需 AI，请在启动前配置所选服务商对应的 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY` 进程环境变量，重启工作台后在本次确认框主动勾选。只使用已支持的官方接口。论文标题、摘要、研究兴趣和语言会发送给提供商，可能产生费用。每批最多 1 至 5 篇，默认 1 篇。每篇输入预算 8192、输出上限 1500 tokens，模型不自动重试。预算估算不保证实际费用。请勿在页面、YAML 或笔记中输入密钥。
 4. 点击论文标题，选择「未读」「在读」「已读」，写下个人笔记并保存。可搜索笔记、按进度筛选、收藏论文。右上角月亮按钮切换深色模式。

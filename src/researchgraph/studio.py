@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -12,7 +13,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .config import LLM, Research, Settings, StrictModel, load_settings
+from .config import LLM, Research, Settings, StrictModel, Topic, load_settings
 from .dashboard import _demo, _linked, _read
 from .history import audit_published_reports
 from .insights import attach_abstracts
@@ -64,6 +65,10 @@ class Reading(StrictModel):
 class Refusal(Exception):
     """A fixed, non-sensitive message suitable for the local UI."""
 
+    def __init__(self, message: str, code: str = "refused"):
+        super().__init__(message)
+        self.code = code
+
 
 class Studio:
     def __init__(
@@ -85,6 +90,7 @@ class Studio:
         self.busy = False
         self.ticket = secrets.token_urlsafe(24)
         self.known = set()
+        self.config_existed = not demo and self.config.exists()
         self.base = load_settings(None if demo or not config.exists() else config)
         data = self.root / "data"
         self.db = data / ("studio-demo.sqlite3" if demo else "studio.sqlite3")
@@ -100,6 +106,13 @@ class Studio:
         with closing(self.connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)")
             row = db.execute("SELECT value FROM state WHERE key='profile'").fetchone()
+        self.profile_existed = row is not None
+        self.has_existing_workspace = (
+            self.profile_existed
+            or self.config_existed
+            or self.library.exists()
+            or (self.root / "reports").exists()
+        )
         base_model = self.base.llm.model
         self.pref = (
             Preferences.model_validate_json(row[0])
@@ -144,6 +157,12 @@ class Studio:
                 for pid in self.known
                 if "paper:" + pid in rows
             }
+            first_run = (
+                not self.demo
+                and not self.has_existing_workspace
+                and not batches
+                and not reading
+            )
             state = dict(
                 batches=batches,
                 skipped=skipped,
@@ -152,6 +171,21 @@ class Studio:
                 key="studio",
                 busy=self.busy,
                 ticket=self.ticket,
+                firstRun=first_run,
+                quickDefaults={
+                    "research": {
+                        "topics": [],
+                        "categories": [],
+                        "lookback_days": 7,
+                        "max_results": 100,
+                        "top_k": 20,
+                        "min_score": 0.0,
+                        "require_core": False,
+                    },
+                    "model": self.pref.model,
+                    "language": self.pref.language,
+                    "papers": self.pref.papers,
+                },
                 reading=reading,
                 watch=json.loads(rows.get("watch", "[]")),
                 dark=json.loads(rows.get("dark", "false")),
@@ -181,6 +215,14 @@ class Studio:
         op = request.get("op")
         if op == "state":
             return self.state()
+        if op == "sample":
+            return {
+                "batches": _demo(),
+                "skipped": 0,
+                "issues": [],
+                "demo": True,
+                "key": "read-only-fictional-sample",
+            }
         if op == "run":
             return self.run(request)
         with self.lock:
@@ -224,8 +266,16 @@ class Studio:
                 pref.settings(self.base, False)
                 self.put("profile", pref.model_dump(mode="json"))
                 self.pref = pref
+                self.profile_existed = True
+                self.has_existing_workspace = True
                 self.ticket = secrets.token_urlsafe(24)
-                return {"ticket": self.ticket}
+                return {
+                    "ticket": self.ticket,
+                    "profile": pref.model_dump(mode="json"),
+                    "firstRun": False,
+                }
+            elif op == "simple_profile":
+                return self._save_simple_profile(request)
             else:
                 raise ValueError
         return {"ok": True}
@@ -257,9 +307,132 @@ class Studio:
             except GuardBusy:
                 raise Refusal("另一个本地采集或发布正在进行，请稍候刷新。") from None
             if result.report is None:
-                raise Refusal("采集失败，未发布日报。请检查网络，刷新后再试。")
+                diagnostics = getattr(result.batch, "diagnostics", {})
+                raw = diagnostics.get("errors", []) if isinstance(diagnostics, dict) else []
+                codes = {str(code) for code in raw} if isinstance(raw, list) else set()
+                network = any(
+                    code in {"timeout", "transport", "http_429"} or code.startswith("http_5")
+                    for code in codes
+                )
+                if network:
+                    raise Refusal(
+                        "这次采集没有完成，可能是网络或 arXiv 暂时不可用。"
+                        "请检查网络后刷新，再确认重试。",
+                        "network",
+                    )
+                raise Refusal(
+                    "这次采集没有产生可用日报。请刷新查看批次状态后再确认重试；"
+                    "若反复失败，可在研究设置中调整方向关键词。",
+                    "collection",
+                )
             _, report = result.report
-            return dict(id=report.run_id, incomplete=report.incomplete)
+            return dict(
+                id=report.run_id,
+                incomplete=report.incomplete,
+                recommended=len(report.items),
+            )
         finally:
             with self.lock:
                 self.busy = False
+
+    def _save_simple_profile(self, request):
+        """Save the guided fields without exposing or replacing existing advanced settings."""
+        name = request.get("name")
+        raw_keywords = request.get("keywords")
+        top_k = request.get("top_k")
+        if not isinstance(name, str):
+            raise Refusal("请填写研究方向名称。", "direction_invalid")
+        name = " ".join(name.strip().split())
+        if not 1 <= len(name) <= 120:
+            raise Refusal("研究方向名称需要 1–120 个字符。", "direction_invalid")
+        if isinstance(raw_keywords, str):
+            raw_keywords = re.split(r"[,，\n]+", raw_keywords)
+        if not isinstance(raw_keywords, list) or any(
+            not isinstance(term, str) for term in raw_keywords
+        ):
+            raise Refusal("请填写英文检索词，每行一个。", "direction_invalid")
+        keywords = []
+        seen = set()
+        for raw in raw_keywords:
+            term = " ".join(raw.strip().split())
+            if not term:
+                continue
+            if (
+                not 2 <= len(term) <= 80
+                or not term.isascii()
+                or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+-]*", term) is None
+            ):
+                raise Refusal(
+                    "检索词请使用 2–80 个英文字符（可含空格、点、下划线或连字符）；每行一个。",
+                    "direction_invalid",
+                )
+            key = term.casefold()
+            if key not in seen:
+                seen.add(key)
+                keywords.append(term)
+        if not keywords:
+            raise Refusal("请至少填写一个英文检索词。", "direction_invalid")
+        if len(keywords) > 12:
+            raise Refusal(
+                "首次设置请最多填写 12 个检索词，先用更少的关键词试一次。", "direction_invalid"
+            )
+        if type(top_k) is not int or not 1 <= top_k <= 100:
+            raise Refusal("推荐篇数请填写 1–100 之间的整数。", "direction_invalid")
+        with self.lock:
+            self.check_ticket(request)
+            if self.has_existing_workspace:
+                existing = self.pref.research
+                if top_k > existing.max_results:
+                    raise Refusal(
+                        f"推荐篇数不能超过高级设置中的采集上限 {existing.max_results}。"
+                        "请减小推荐篇数，或在研究设置中调整采集上限。",
+                        "direction_invalid",
+                    )
+                previous = existing.topics[0] if existing.topics else None
+                changed = bool(
+                    previous is None or name != previous.name or keywords != previous.keywords
+                )
+                if len(existing.topics) != 1 and changed:
+                    raise Refusal(
+                        "当前已有多个研究方向，简化表单无法无损修改，"
+                        "本次没有保存任何更改。请打开完整研究设置。",
+                        "advanced_required",
+                    )
+                if previous is not None and previous.match_all and changed:
+                    raise Refusal(
+                        "当前方向含关键词组合，简化表单无法无损修改，"
+                        "本次没有保存任何更改。请打开完整研究设置。",
+                        "advanced_required",
+                    )
+                value = existing.model_dump()
+                value["top_k"] = top_k
+                if changed:
+                    value["topics"] = [
+                        {
+                            "name": name,
+                            "keywords": keywords,
+                            "weight": previous.weight if previous else 1,
+                            "role": previous.role if previous else "core",
+                            "match_all": previous.match_all if previous else [],
+                        }
+                    ]
+                research = Research.model_validate(value)
+            else:
+                research = Research(
+                    topics=[Topic(name=name, keywords=keywords, weight=1, role="core")],
+                    top_k=top_k,
+                )
+            pref = Preferences.model_validate(
+                {**self.pref.model_dump(), "research": research.model_dump()}
+            )
+            pref.settings(self.base, False)
+            self.put("profile", pref.model_dump(mode="json"))
+            self.pref = pref
+            self.profile_existed = True
+            self.has_existing_workspace = True
+            self.ticket = secrets.token_urlsafe(24)
+            return {
+                "ticket": self.ticket,
+                "profile": pref.model_dump(mode="json"),
+                "firstRun": False,
+            }

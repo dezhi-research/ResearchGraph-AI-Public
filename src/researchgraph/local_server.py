@@ -60,13 +60,31 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length).decode("utf8"))
             result = self.server.studio.dispatch(payload)
         except Refusal as exc:
-            return reply(409, {"error": str(exc)})
+            return reply(409, {"error": str(exc), "code": exc.code})
         except (ValueError, TypeError, RecursionError, OverflowError):
-            return reply(400, {"error": "请检查主题、关键词、分类、推荐数量和模型设置。"})
+            return reply(
+                400,
+                {
+                    "error": "请检查主题、关键词、分类、推荐数量和模型设置。",
+                    "code": "invalid",
+                },
+            )
         except (OSError, sqlite3.Error):
-            return reply(500, {"error": "无法读取或写入本地数据，请检查目录权限和数据库。"})
+            return reply(
+                500,
+                {
+                    "error": "无法读取或写入本地数据，请检查目录权限和数据库。",
+                    "code": "storage",
+                },
+            )
         except Exception:
-            return reply(500, {"error": "任务未完成，请先刷新查看结果，避免重复调用。"})
+            return reply(
+                500,
+                {
+                    "error": "任务未完成，请先刷新查看结果，避免重复调用。",
+                    "code": "unexpected",
+                },
+            )
         reply(200, result)
 
 

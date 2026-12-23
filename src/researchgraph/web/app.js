@@ -179,6 +179,8 @@ const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
   $("details").replaceChildren(...children);
+  $("close").onclick=()=>$("dialog").close();
+  $("dialog").oncancel=null;
   $("dialog").showModal();
   $("dialog").scrollTop=0;
 }
@@ -286,9 +288,9 @@ function render() {
     if (b.dataset.page===page) b.setAttribute("aria-current","page");
     else b.removeAttribute("aria-current");
   }
-  const welcome=live&&!batches.length&&page==="all";
+  const welcome=live&&!batches.length&&data.firstRun&&page==="all";
   $("welcome").hidden=!welcome;
-  $("historyStatus").hidden=page!=="all";
+  $("historyStatus").hidden=page!=="all"||welcome;
   $("overview").hidden=page!=="all" || !batches.length;
   $("discover").hidden=page!=="discover";
   $("graph").hidden=page!=="graph";
@@ -353,5 +355,6 @@ $("edition").onchange=daily;
 $("clear").onclick=clearFilters;
 $("search").oninput=()=>{exactTerm="";index=0;render();};
 $("progress").onchange=$("topic").onchange=$("order").onchange=()=>{index=0;render();};
+setupDemoIntro();
 initDesk();
 render();

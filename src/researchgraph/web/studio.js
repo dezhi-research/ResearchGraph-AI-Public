@@ -10,10 +10,16 @@ async function api(op, values={}) {
       body:JSON.stringify({op,...values})
     });
   } catch {
-    throw Error("工作台连接已中断，请检查终端并刷新确认任务状态。");
+    const error=Error("工作台连接已中断，请刷新页面后确认任务状态。");
+    error.code="connection";
+    throw error;
   }
   const result=await response.json();
-  if(!response.ok) throw Error(result.error||"操作未完成，请刷新后再试。");
+  if(!response.ok) {
+    const error=Error(result.error||"操作未完成，请刷新后再试。");
+    error.code=result.code||"unknown";
+    throw error;
+  }
   return result;
 }
 
@@ -103,8 +109,10 @@ function choice(label,value,options) {
 function words(input) {
   return input.value.split(/[,，\n]+/).map(s=>s.trim()).filter(Boolean);
 }
-function preferences() {
-  const pref=data.profile, r=pref.research;
+function preferences(options={}) {
+  const pref=options?.baseProfile||data.profile, r=pref.research;
+  const returnDraft=options?.returnDraft||null;
+  const continueToConfirm=Boolean(options?.continueToConfirm);
   const editor=el("div","settings-sheet"), cards=el("div","topic-cards");
   const list=new Map();
   function addTopic(t={name:"",keywords:[],weight:1,role:"core",match_all:[]}) {
@@ -167,19 +175,39 @@ function preferences() {
     try {
       const reply=await api("profile",{value,ticket:data.ticket});
       data.ticket=reply.ticket;
-      data.profile=value;
+      data.profile=reply.profile||value;
+      data.firstRun=false;
       if(page==="discover") renderDiscovery();
       $("dialog").close();
-      workspace("研究设置已保存，下一次采集生效。");
+      $("settings").hidden=$("run").hidden=false;
+      workspace(continueToConfirm
+        ?"研究方向已保存。还没有发送任何请求，请先核对下面的采集范围。"
+        :"研究设置已保存，下一次采集生效。");
+      render();
+      if(continueToConfirm) confirmRun();
     } catch(err) {result.textContent=err.message;}
     finally {submit.disabled=false;}
   });
   const foot=el("div","sheet-foot");
+  function backToDraft() {
+    $("dialog").close();
+    rgOpenDirectionSetup(returnDraft);
+  }
+  if(returnDraft) foot.append(button("取消，返回简化设置","outline",backToDraft));
   foot.append(result,submit);
+  if(returnDraft) editor.append(el("p","hint",
+    "这里是从上一步带入的草稿，尚未保存。可以补齐高级设置；取消会回到原草稿，不会改动设置或发出请求。"));
   editor.append(el("p","hint","设置仅用于本地工作台，不改写 YAML。所有论文和笔记继续保留。"),
     el("h3",null,"研究方向"),cards,button("＋ 新增方向","outline",()=>addTopic()),
     el("h3",null,"检索与排序"),categories.field,grid,el("h3",null,"可选模型"),models,hint,foot);
   modal("研究设置",editor);
+  if(returnDraft) {
+    $("close").onclick=backToDraft;
+    $("dialog").oncancel=event=>{
+      event.preventDefault();
+      backToDraft();
+    };
+  }
 }
 function workspace(message="") {
   const banner=$("workspace");
@@ -208,23 +236,40 @@ function confirmRun() {
   modelLine.append(confirm,el("strong",null,"同时生成 AI 分析 · "+pref.model));
   const hint=el("p","hint","另向 "+m.provider+" 官方接口发送标题、摘要、研究兴趣和语言。最多 "+pref.papers+
     " 篇，每篇输入预算 8,192、输出上限 1,500 tokens，不自动重试。可能产生费用。");
+  const aiState=el("p","feedback");
+  aiState.setAttribute("role","status");
+  const showAi=()=>{
+    aiState.textContent=confirm.checked
+      ?"AI 分析：已选择开启。只有继续确认后，才会向 "+m.provider+" 发送标题、摘要、研究兴趣和语言。"
+      :"AI 分析：关闭。本次只向 arXiv 发送检索请求，不调用模型。";
+  };
+  showAi();
   const go=button("确认联网，生成普通日报","primary",async()=>{
     const ai=confirm.checked;
+    const firstBatch=!batches.length;
     $("dialog").close();
     $("settings").disabled=$("run").disabled=true;
     workspace("正在采集与生成日报… 请勿重复提交。");
     try {
       const response=await api("run",{ticket:data.ticket,confirm:ai?"arxiv+model":"arxiv"});
-      try {sessionStorage.setItem("rg.latest",response.id);} catch {}
+      try {
+        sessionStorage.setItem("rg.latest",response.id);
+        sessionStorage.setItem("rg.latestFirst",firstBatch?"1":"0");
+      } catch {}
       location.reload();
     } catch(err) {
-      workspace(err.message+" 请刷新后确认任务状态。");
-      $("workspace").append(button("刷新","outline",()=>location.reload()));
+      workspace(err.message+" 请刷新查看任务状态，再决定是否重试。");
+      const actions=el("div","recovery-actions");
+      actions.append(button("刷新查看状态","primary",()=>location.reload()));
+      $("workspace").append(actions);
     }
   });
-  confirm.onchange=()=>{go.textContent=confirm.checked?"确认发送并生成 AI 日报（可能付费）":"确认联网，生成普通日报";};
+  confirm.onchange=()=>{
+    showAi();
+    go.textContent=confirm.checked?"确认发送并生成 AI 日报（可能付费）":"确认联网，生成普通日报";
+  };
   go.disabled=demo;
-  box.append(modelLine,hint);
+  box.append(modelLine,hint,aiState);
   if(!m.ready) box.append(el("p","feedback",demo?"演示模式禁用联网采集和模型调用。":"未检测到 "+m.env+"，仍可生成普通日报。"));
   box.append(go);
   modal("本次运行确认",box);
@@ -250,19 +295,37 @@ function initDesk() {
   };
   if(!live) return;
   document.querySelector("footer span:last-child").textContent=demo?"演示工作台 · 仅使用虚构数据":"本地工作台 · 仅确认后联网";
-  $("settings").hidden=$("run").hidden=false;
-  $("settings").onclick=$("startProfile").onclick=preferences;
+  $("settings").onclick=()=>preferences();
+  $("startProfile").onclick=()=>rgOpenDirectionSetup();
+  $("startSample").onclick=rgOpenSample;
   $("startProfile").disabled=data.busy;
+  $("startSample").disabled=data.busy;
   $("run").onclick=confirmRun;
+  $("settings").hidden=$("run").hidden=Boolean(data.firstRun);
   $("settings").disabled=$("run").disabled=data.busy;
-  workspace(data.busy?"有任务正在运行，稍后刷新查看。":demo?"演示工作台 · 仅使用虚构论文，联网采集已关闭。":"");
+  if(data.firstRun) $("workspace").hidden=true;
+  else workspace(data.busy?"有任务正在运行，稍后刷新查看。":demo?"演示工作台 · 仅使用虚构论文，联网采集已关闭。":"");
   try {
     const id=sessionStorage.getItem("rg.latest");
-    if(id&&batches.some(b=>b.id===id)) {
+    const latest=id?batches.find(b=>b.id===id):null;
+    if(latest) {
+      const first=sessionStorage.getItem("rg.latestFirst")==="1";
       sessionStorage.removeItem("rg.latest");
+      sessionStorage.removeItem("rg.latestFirst");
       $("edition").value=id;
-      page="daily";
-      workspace("新日报已生成，请查看批次结果和完整性提示。");
+      const outcome=rgPublishedReportOutcome(latest,Boolean(data.demo));
+      workspace(outcome.message);
+      const actions=el("div","recovery-actions");
+      if(outcome.read) actions.append(
+        button(first?"阅读第一份日报":"查看本次日报","primary",()=>{
+          $("edition").value=id;
+          switchPage("daily");
+        })
+      );
+      if(outcome.adjust) actions.append(button("调整研究方向","outline",()=>rgOpenDirectionSetup()));
+      if(outcome.retry) actions.append(button("重新查看确认","outline",confirmRun));
+      if(outcome.settings) actions.append(button("打开完整研究设置","outline",()=>preferences()));
+      $("workspace").append(actions);
     }
   } catch {}
 }

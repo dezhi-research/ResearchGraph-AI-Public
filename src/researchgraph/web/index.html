@@ -11,6 +11,25 @@
 <div class="right"><small id="mode"></small><button class="square" id="theme" title="深色模式" aria-label="深色模式"><i data-icon="moon"></i></button><button class="square" aria-label="使用说明" title="使用说明" id="help"><i data-icon="help"></i></button></div>
 </div></header>
 <main class="wrap">
+<section id="demoIntro" class="panel demo-intro" hidden aria-labelledby="demoIntroTitle">
+<div class="demo-intro-copy">
+<span class="tag">虚构示例 · 不读取你的资料</span>
+<h2 id="demoIntroTitle">先看一份示例日报，再决定要不要使用 ResearchGraph AI</h2>
+<p>这里用完全虚构的论文演示：打开一份日报，读懂一篇论文为什么被推荐，再沿着关键词和研究主题探索论文之间的关联。无需安装、无需密钥；此页面只使用内置虚构数据，不会联网，也不会读取本机报告、配置或数据库。</p>
+<p class="demo-intro-date" id="demoIntroDate"></p>
+<div class="demo-intro-actions">
+<button id="demoOpenDaily" class="primary">查看今日示例日报<i data-icon="arrow"></i></button>
+<button id="demoOpenReason" class="outline">查看推荐理由</button>
+<button id="demoOpenGraph" class="outline">探索研究图谱</button>
+</div>
+<p class="hint">这里的“今日”指示例日期；示例不是实时 arXiv 数据。收藏与笔记只保存在当前浏览器（浏览器不允许本地存储时仍可浏览，但重新打开后可能不会保留）。本页面不提供采集、系统任务或模型操作。</p>
+</div>
+<div class="demo-intro-card" aria-hidden="true">
+<span>虚构示例</span>
+<strong>日报 → 推荐理由 → 研究图谱</strong>
+<small>一分钟看懂它如何帮助阅读论文</small>
+</div>
+</section>
 <div class="heading"><div><h1 id="title">论文库</h1><p id="subtitle"></p></div><div class="desk-actions"><button id="settings" class="outline" hidden><i data-icon="sliders"></i>研究设置</button>
 <button id="run" class="primary" hidden><i data-icon="run"></i>采集与日报</button>
 <button class="primary" id="latest"><i data-icon="book"></i>查看最新日报<i data-icon="arrow"></i></button></div></div>
@@ -18,10 +37,14 @@
 <section id="workspace" hidden></section>
 <section id="welcome" class="panel" hidden>
 <div class="welcome-copy">
-<span class="tag">首次使用</span>
-<h2>从你的研究方向开始</h2>
-<p>设置关注的关键词，确认后从 arXiv 采集。生成第一份日报后，你就能在这里阅读、做笔记和查看论文关联。</p>
-<button id="startProfile" class="primary">设置研究方向<i data-icon="arrow"></i></button></div>
+<span class="tag">第一次使用 · 无需模型或密钥</span>
+<h2>先看懂，再用自己的方向开始</h2>
+<p>先看一份完全虚构的示例日报，不连接网络，也不会改动你的设置或笔记。也可以直接告诉我们一个研究方向和几个英文检索词；确认发送范围前，不会向 arXiv 发出请求。</p>
+<div class="welcome-actions">
+<button id="startSample" class="primary">看示例日报<i data-icon="arrow"></i></button>
+<button id="startProfile" class="outline">设置我的研究方向</button>
+</div>
+<p class="hint">示例与真实资料隔离。正式保存后，第一步只填写方向、检索词和推荐篇数；分类、权重、时间窗口和模型仍在高级设置中。</p></div>
 <div class="welcome-art" aria-hidden="true">
 <svg viewBox="0 0 300 200" width="100%" fill="none">
 <g stroke="#62ad9c" stroke-width="2"><path d="m40 80 55-50 75 50 70-44 23 98-86 34-85-32-52-56 130 0 7 88M95 30l-3 106 148-100M263 134 170 80"/></g>
@@ -29,6 +52,7 @@
 <rect x="120" y="44" width="79" height="100" rx="9" fill="#09816e"/>
 <path d="M136 65h45m-45 14h36m-36 14h46m-46 14h27" stroke="#dcfff6" stroke-width="5" stroke-linecap="round"/>
 </svg></div></section>
+<section id="sampleView" class="panel sample-view" hidden></section>
 <section id="overview" class="panel">
 <div class="metrics">
 <div><span><i data-icon="layers"></i>收录论文</span><strong id="total"></strong><small>篇</small></div>

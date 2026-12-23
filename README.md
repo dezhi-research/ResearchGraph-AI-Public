@@ -1,14 +1,64 @@
 ![ResearchGraph AI — From arXiv to a ranked daily reading list](docs/assets/cover.svg)
 
+# ResearchGraph AI
+
+**English** · [简体中文](README.zh-CN.md) · [示例日报 / Sample brief](examples/en/brief.md) · [JSON](examples/en/brief.json) · [Contribute](CONTRIBUTING.md)
+
+ResearchGraph AI helps you turn new arXiv papers into a short, explainable daily reading list in your own research direction. Read a daily report, see why each paper matched, follow keyword connections in a research graph, and keep notes beside the paper locally. An ordinary daily run does **not** need a model or API key.
+
+## Experience it first, then decide
+
+You do not need to install anything to read an already-generated demo page. A single local `index.html` works by double-click and from any static-site subpath. It contains sixty days of **fictional** briefs: start with **查看今日示例日报** on the first screen, open **查看推荐理由** to understand one recommendation, or choose **探索研究图谱**. There are no CDN assets, external fonts, server calls or collection/task/model buttons in this demo.
+
+The page uses its actual sample date, not the browser’s current date. All papers, authors and scores are fictional. Favorites and reading notes in a static page belong only to that browser and file location; if browser storage is unavailable, you can keep browsing but your changes may last only for the current visit. The static demo does not read your reports, data directory or configuration.
+
+## Use the local workbench
+
+After starting Studio, a first-time visitor chooses **看示例日报** or **设置我的研究方向**. The example opens in its own read-only view and does not read or write real settings, notes or collection data; a **返回首次使用** button returns to the choice. Choosing a direction starts with a few editable, cross-disciplinary English keyword examples or a fully custom direction. The ordinary form asks only for the direction, keywords and number of recommendations; categories, weights, time window, thresholds and model choices stay in advanced settings. Re-editing a saved simple profile starts from those saved values, not the example templates. Multi-topic or keyword-combination configurations go directly to the full editor so they cannot be silently collapsed. Moving a simple draft into advanced settings does not save it or rotate the session ticket, and cancelling returns to the original draft. Existing profiles, YAML files or reports go straight to the normal workbench.
+
+Nothing is sent to arXiv until you open **采集与日报**, review the keywords, categories, time window and the visible **AI off** status, and confirm. A successful first run offers **阅读第一份日报**. A published report with zero recommendations is described as exactly that — a generated report with 0 recommendations, not as a failed or unpublished run; incomplete and unknown coverage have their own messages. Empty results, network problems and storage errors show concrete next actions in the page without automatically repeating the request.
+
+## Where your data goes
+
+- The single-file static demo contains built-in fictional data only. It makes no network requests and reads no local reports, configuration, database or key.
+- Studio reads and writes only your project directory: published reports, the local library database and `data/studio.sqlite3` (or the separate demo database). YAML is not rewritten by Studio.
+- A plain arXiv collection sends only the confirmed search request. Model analysis is separately opt-in and requires a key in the server process; ordinary daily runs keep it off.
+- Notes, bookmarks, theme and the saved research profile remain local. Do not share the private session link, database or reports.
+
+## Release notes (placeholder)
+
+There is no public hosted demo address, packaged installer or release yet, and no online account or browser-hosted service. This repository currently documents source/local use only. Future release notes will list any verified installer and public demo URL here; no placeholder link is provided.
+
+## Developer setup: VS Code, Git, Python and installation
+
+Use this section only if you want to build from source. You need Git, Python 3.11+ and optionally VS Code. Installation may access the package index to download dependencies; the demo commands below then work offline.
+
 [![Offline checks](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml/badge.svg)](https://github.com/dezhi-research/ResearchGraph-AI-Public/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![MIT](https://img.shields.io/badge/License-MIT-07836c)](LICENSE)
 
-# ResearchGraph AI
+```sh
+git clone https://github.com/dezhi-research/ResearchGraph-AI-Public.git
+cd ResearchGraph-AI-Public
+```
 
-**English** · [简体中文](README.zh-CN.md) · [Sample brief](examples/en/brief.md) · [JSON](examples/en/brief.json) · [Contribute](CONTRIBUTING.md)
+**Windows PowerShell**
 
-Turn a week of arXiv submissions into a short reading list. Choose your research topics, see exactly why each paper ranked, and keep a local history of paper versions in SQLite. The CLI produces Markdown for reading and JSON for further analysis. **No model or API key is required.**
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe scripts/build_demo.py --out .verify/demo-site
+```
+
+**Linux or macOS**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/python scripts/build_demo.py --out .verify/demo-site
+```
+
+Open `.verify/demo-site/index.html` by double-click. The output directory must be empty, except that rebuilding an earlier generated `index.html` is allowed; unrelated files are never overwritten. The source tree deliberately does not commit the generated HTML.
 
 ## What makes the cut?
 
@@ -60,7 +110,7 @@ researchgraph studio --open
 
 Use `researchgraph studio --demo --open` to explore fictional papers with all network runs disabled. Use `--config path/to/researchgraph.yaml` for an existing project. The UI is in Chinese. Keep the terminal open and stop the service with Ctrl+C. Without `--open` the terminal prints a private session link. Keep it on this device.
 
-1. **研究设置** edits topics, keywords, weights, filters, language, provider model and the paper limit. Initial research settings come from YAML or the bundled defaults. Edits stay in the workbench and leave YAML unchanged.
+1. On first use, choose **看示例日报** for the isolated fictional preview or **设置我的研究方向** for the three-field guided form. A fresh guided profile does not inherit the bundled author topic, category, score-filter or keyword-combination defaults. **研究设置** remains the advanced editor for topics, keywords, weights, categories, time window, filters, language, provider model and the paper limit. Saved edits stay in the workbench and leave YAML unchanged; returning users go straight to the normal workbench.
 2. **采集与日报** previews what will be sent to arXiv. Each confirmed run collects, ranks and publishes a Markdown/JSON brief. A normal run keeps the model off, even if your CLI configuration enabled it.
 3. Optional AI analysis requires explicit opt-in for each run. It uses only supported official endpoints and reads the corresponding API key from the server process environment. Titles, abstracts, research interests and language go to the selected provider and may incur charges. The workbench limits each run to 1–5 papers, 8,192 input and 1,500 output tokens per paper, with no model retries. These are estimates, not billing guarantees.
 4. Select a paper to save a note and mark it unread, reading or read. Search includes note text. Filter by reading status or notes. The moon button toggles dark mode.

@@ -40,6 +40,7 @@ def test_embedded_graph(live):
         "discover.cjs",
         "evolution.cjs",
         "schedule.cjs",
+        "stage131.cjs",
     ],
 )
 def test_graph_logic(script):

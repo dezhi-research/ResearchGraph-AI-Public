@@ -5,6 +5,6 @@ include README.zh-CN.md CONTRIBUTING.md CHANGELOG.md
 include docs/*.md docs/assets/*.svg
 include SECURITY.md LICENSE
 recursive-include examples *.md *.json
-include tests/library.cjs tests/graph.cjs tests/trends.cjs tests/trends-ui.cjs tests/discover.cjs tests/evolution.cjs tests/schedule.cjs tests/test_scheduling.py start-studio.cmd
+include tests/library.cjs tests/graph.cjs tests/trends.cjs tests/trends-ui.cjs tests/discover.cjs tests/evolution.cjs tests/schedule.cjs tests/stage131.cjs tests/test_scheduling.py tests/test_stage131.py start-studio.cmd
 include tests/fixtures/*.xml
 include tests/fixtures/keyword_v1.sql

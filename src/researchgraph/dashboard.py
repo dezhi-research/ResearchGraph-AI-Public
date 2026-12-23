@@ -18,6 +18,7 @@ from .history import ambiguous_boundary, archive_day, audit_published_reports, i
 from .insights import attach_abstracts, claims, keyword_evidence
 
 _MARK = "<!doctype html><!-- ResearchGraph local dashboard v1 -->"
+_STATIC_DEMO_MARK = _MARK + "\n<!-- ResearchGraph standalone demo v1 -->"
 _ARXIV = re.compile(r"(?:[0-9]{4}\.[0-9]{4,5}|[a-zA-Z][a-zA-Z0-9.-]{0,63}/[0-9]{7})")
 
 
@@ -414,6 +415,56 @@ def write_dashboard(
     return folder, len(batches), skipped
 
 
+def render_static_demo() -> str:
+    """Render the public first-touch demo from built-in fictional data only."""
+    batches = _demo()
+    sample_date = max(batch["time"] for batch in batches)[:10]
+    html = render_page(
+        dict(
+            batches=batches,
+            skipped=0,
+            demo=True,
+            demoIntro=True,
+            sample_date=sample_date,
+            key="public-demo-v1",
+            issues=[],
+        )
+    )
+    return _STATIC_DEMO_MARK + html[len(_MARK) :]
+
+
+def build_static_demo(out: Path) -> Path:
+    """Create or rebuild a self-contained demo/index.html without touching local data."""
+    out = out.expanduser().absolute()
+    if out.exists() or out.is_symlink():
+        if out.is_symlink() or not out.is_dir():
+            raise FileExistsError("Demo output must be a directory")
+        entries = list(out.iterdir())
+        target = out / "index.html"
+        if entries and (len(entries) != 1 or entries[0].name != "index.html"):
+            raise FileExistsError("Demo output directory must be empty")
+    else:
+        out.mkdir(parents=True)
+        target = out / "index.html"
+    if target.exists() or target.is_symlink():
+        if target.is_symlink() or not target.is_file():
+            raise FileExistsError("Unrelated demo output")
+        with target.open("rb") as current:
+            if current.read(len(_STATIC_DEMO_MARK.encode())) != _STATIC_DEMO_MARK.encode():
+                raise FileExistsError("Unrelated file at demo output path")
+    content = render_static_demo().encode("utf-8")
+    with NamedTemporaryFile(dir=out, delete=False) as temp:
+        temporary = Path(temp.name)
+        try:
+            temp.write(content)
+            temp.close()
+            os.replace(temporary, target)
+        finally:
+            temp.close()
+            temporary.unlink(missing_ok=True)
+    return target
+
+
 def render_page(data: dict, *, live: bool = False) -> str:
     assets = files("researchgraph").joinpath("web")
     template = assets.joinpath("index.html").read_text(encoding="utf-8")
@@ -430,6 +481,8 @@ def render_page(data: dict, *, live: bool = False) -> str:
             "canvas.js",
             "studio.js",
             "schedule.js",
+            "demo-intro.js",
+            "onboarding.js",
             "app.js",
         )
     )
