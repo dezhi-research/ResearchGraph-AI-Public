@@ -31,7 +31,15 @@ def test_embedded_graph(live):
 
 
 @pytest.mark.parametrize(
-    "script", ["library.cjs", "graph.cjs", "trends.cjs", "trends-ui.cjs", "discover.cjs"]
+    "script",
+    [
+        "library.cjs",
+        "graph.cjs",
+        "trends.cjs",
+        "trends-ui.cjs",
+        "discover.cjs",
+        "evolution.cjs",
+    ],
 )
 def test_graph_logic(script):
     node = shutil.which("node")

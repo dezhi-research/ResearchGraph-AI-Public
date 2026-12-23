@@ -123,7 +123,8 @@ function trend() {
   $("chart").append(chart,labels);
 }
 trend();
-let page=!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
+evolutionOpen=!live&&seed.view==="evolution";
+let page=evolutionOpen?"discover":!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
 const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
@@ -249,7 +250,7 @@ function render() {
   if(welcome) return;
   if(page==="daily") return daily();
   if(page==="discover") {
-    $("subtitle").textContent="从个人推荐论文中寻找预设关键词之外的线索，点击论文标题可核对原文。";
+    $("subtitle").textContent="跟踪推荐库中的研究方向，发现新词并核对相关论文。";
     return renderDiscovery();
   }
   if(page==="graph") {

@@ -1,6 +1,7 @@
 """View-only integrity metadata for recommendation trends."""
 
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -186,18 +187,18 @@ def test_static_payload_carries_quality_issues_without_changing_report(tmp_path)
     assert payload["batches"][0]["collection_status"] == "complete"
 
 
-def test_demo_has_fourteen_complete_consistent_editions():
+def test_demo_has_sixty_complete_consistent_editions():
     batches = _demo()
-    assert len(batches) == 14
-    assert len({batch["id"] for batch in batches}) == 14
+    assert len(batches) == 60
+    assert len({batch["id"] for batch in batches}) == 60
     assert {b["collection_status"] for b in batches} == {"complete"}
     assert {b["scope"]["query_hash"] for b in batches} == {"demo-local-recommendations-v1"}
     assert {b["scope"]["ranker_version"] for b in batches} == {"keyword-v3"}
     assert all(b["scope"]["window_start"] and b["scope"]["window_end"] for b in batches)
     assert all(b["analysis_status"] == "disabled" for b in batches)
-    assert {batch["time"][:10] for batch in batches} == {
-        f"2026-06-{day:02d}" for day in range(1, 13)
-    } | {"2026-05-30", "2026-05-31"}
+    assert [batch["time"][:10] for batch in batches] == [
+        (date(2026, 6, 12) - timedelta(days=i)).isoformat() for i in range(60)
+    ]
 
 
 def test_demo_keywords_cover_comparison_cases():

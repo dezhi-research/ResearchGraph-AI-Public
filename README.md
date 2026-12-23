@@ -69,7 +69,7 @@ The service binds only to `127.0.0.1`. Saved profiles, bookmarks, reading state,
 
 ## Browse a local dashboard
 
-After installation, run the following in your activated environment. The dashboard interface is in Chinese. The demo uses fourteen days of fictional briefs and needs no credentials.
+After installation, run the following in your activated environment. The dashboard interface is in Chinese. The demo uses sixty days of fictional briefs and needs no credentials.
 
 ```sh
 researchgraph dashboard --demo --open
@@ -104,6 +104,12 @@ Open **新词发现** in the workbench or dashboard. Try `researchgraph studio -
 The view compares adjacent seven-day UTC windows ending on the latest collection start date. Each paper ID contributes its last observed version per window. Rules extract English bigrams, trigrams, acronyms and Chinese fragments from titles and optionally abstracts (static export requires `--with-abstracts`). Exact matches to reported keywords or topics are excluded. The workbench also filters current settings. Bigrams with exactly the same paper support in both windows as a longer trigram are grouped under the longer phrase.
 
 Two current papers qualify a candidate. With at least three, a zero previous count flags a newly observed term. A positive baseline requires at least doubling and a gain of two to flag rapid growth. Flagged terms come first, then net gain, current count and name. Windows with missing coverage, insufficient evidence, no papers or incompatible recorded scope show observations only. Unconfirmed day endings are marked as snapshots. The counts reflect a personal sample and can change with recommendation settings or volume.
+
+## Explore topic evolution
+
+In **新词发现 → 热点演化**, compare adjacent 7-day or 30-day UTC windows, ending on the latest collection start date. Select reported keywords, titles, or titles plus abstracts. Each paper ID counts once per day and independently once per period, retaining the last matching version. Select a date to inspect evidence. Optional grouping matches hyphen/space variants and a small list of regular English plurals.
+
+An emerging term moves from zero to at least three papers. Growth and decline require a change of at least two papers and 50% relative to the previous nonzero count, with at least three on the larger side. Stable terms need three on both sides and no more than 20% change. Other comparable terms remain under observation. Incomplete coverage, missing selected fields, empty samples or incompatible scope suppress classification. Research leads propose questions based on newly matching papers. The counts reflect the personal recommendation sample.
 
 ## Track your own topic
 

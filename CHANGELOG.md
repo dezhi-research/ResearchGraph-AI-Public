@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.1.0.dev25
+
+- Added offline topic evolution for adjacent 7-day and 30-day windows, optional spelling and plural grouping, daily paper evidence, phase filters and research questions grounded in newly matching papers.
+- Extended the fictional demo to 60 consecutive days while preserving the original last two weeks. No migration or model access is needed.
+
 ### 0.1.0.dev24
 
 - Added offline term discovery from recommended titles and optional abstracts, with two-week coverage checks, version-specific evidence, small-sample warnings and a fictional example.

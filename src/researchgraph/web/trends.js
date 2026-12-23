@@ -148,7 +148,8 @@ function trendKeywordEvidence(reports) {
 }
 
 function trendWindow(batches,issues,start,end) {
-  const days=Array.from({length:7},(_,i)=>{
+  const length=1+(Date.parse(end)-Date.parse(start))/TREND_DAY_MS;
+  const days=Array.from({length},(_,i)=>{
     const date=trendDayAdd(start,i);
     const at=batches.filter(b=>trendDate(b.time)===date);
     const dayIssues=issues.filter(issue=>trendIssueDate(issue)===date);
@@ -272,14 +273,22 @@ function trendPapers(window) {
   return byTerm;
 }
 
-function trendComparison(batches,issues=[]) {
+function trendPeriods(batches,issues=[],span=7) {
+  if(span!==7&&span!==30) throw RangeError("Expected 7 or 30 days");
   const dated=(Array.isArray(batches)?batches:[]).filter(b=>b&&trendDate(b.time));
   if(!dated.length) return null;
   const asOf=dated.map(b=>trendDate(b.time)).sort(trendOrder).at(-1);
   const cleanIssues=(Array.isArray(issues)?issues:[]).filter(issue=>trendIssueDate(issue));
-  const current=trendWindow(dated,cleanIssues,trendDayAdd(asOf,-6),asOf);
-  const previous=trendWindow(dated,cleanIssues,trendDayAdd(asOf,-13),trendDayAdd(asOf,-7));
+  const current=trendWindow(dated,cleanIssues,trendDayAdd(asOf,1-span),asOf);
+  const previous=trendWindow(dated,cleanIssues,trendDayAdd(asOf,1-2*span),trendDayAdd(asOf,-span));
   const scope=trendScope(dated,current,previous);
+  return {asOf,current,previous,scope};
+}
+
+function trendComparison(batches,issues=[]) {
+  const periods=trendPeriods(batches,issues);
+  if(!periods) return null;
+  const {asOf,current,previous,scope}=periods;
   const now=trendPapers(current),before=trendPapers(previous);
   const matched=current.complete&&previous.complete&&scope.status==="matched"&&
     trendEvidenceUsable(current.keywordEvidence.state)&&

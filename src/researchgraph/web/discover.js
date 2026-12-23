@@ -12,7 +12,7 @@ function discoveryKey(value) {
   return trendKeyword(value).replace(/[‐‑–—]/g,"-");
 }
 
-function discoveryTerms(text,emit) {
+function discoveryTerms(text,emit,includeCompounds=false) {
   if(typeof text!=="string") return;
   const input=text.normalize("NFKC").replace(/[‐‑–—]/g,"-");
   // Offsets refer to the displayed normalized source. Never join across punctuation.
@@ -35,6 +35,7 @@ function discoveryTerms(text,emit) {
     }
     const word=raw.toLowerCase();
     if(word.length<2||word.length>32||discoveryStops.has(word)) {run=[];continue;}
+    if(includeCompounds&&word.includes("-")) emit(word,input,index,end);
     if(/^(?=.*[A-Z].*[A-Z])[A-Za-z0-9-]{2,14}$/.test(raw)&&
         !/^[A-Z][a-z]+(?:-[A-Z][a-z]+)+$/.test(raw)) emit(word,input,index,end);
     run.push({word,index});

@@ -54,6 +54,9 @@ def inspect_archives(folder):
             "web/discover.js",
             "web/discovery-view.js",
             "web/discover.css",
+            "web/evolution.js",
+            "web/evolution-view.js",
+            "web/evolution.css",
             "web/canvas.js",
             "web/studio.js",
             "web/studio.css",
@@ -75,6 +78,10 @@ def inspect_archives(folder):
             "tests/trends.cjs",
             "tests/trends-ui.cjs",
             "tests/discover.cjs",
+            "tests/evolution.cjs",
+            "web/evolution.js",
+            "web/evolution-view.js",
+            "web/evolution.css",
             "web/trends.js",
             "web/discover.js",
             "web/discovery-view.js",
@@ -108,7 +115,8 @@ for live in (False, True):
 demo=Path('reports/demo.html').read_text(encoding='utf-8')
 assert 'id="recommendationTrends"' in demo and 'renderTermTrends(' in demo
 state=Studio(Path('studio-verify.yaml'), demo=True).state()
-assert len(state['batches']) == 14 and state['issues'] == []
+assert len(state['batches']) == 60 and state['issues'] == []
+assert 'renderEvolution(' in demo and 'evolutionSeries(' in demo
 assert all('collection_status' in batch for batch in state['batches'])
 print('Installed wheel, CLI, template and migrations OK',researchgraph.__version__)
 """

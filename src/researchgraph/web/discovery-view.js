@@ -1,5 +1,6 @@
 "use strict";
 
+let evolutionOpen=false;
 let discoveryAbstracts=false,discoveryFollowing=false,discoveryLimit=20;
 let discoveryWatch=null,discoverySaving=false,discoveryAvailable=false;
 const watchStore=key=>"researchgraph.watch."+key;
@@ -87,6 +88,20 @@ function renderDiscovery() {
     discoveryWatch=new Set();
     discoveryAvailable=false;
     error.textContent="关注列表无法读取，已暂停保存。请检查本地存储权限。";
+  }
+  const tabs=el("div","discover-line discover-controls");
+  for(const [title,active] of [["新词排行",false],["热点演化",true]]) {
+    const tab=button(title,evolutionOpen===active?"primary":"outline",()=>{
+      evolutionOpen=active;
+      renderDiscovery();
+    });
+    tab.setAttribute("aria-pressed",String(evolutionOpen===active));
+    tabs.append(tab);
+  }
+  root.append(tabs);
+  if(evolutionOpen) {
+    root.append(error);
+    return renderEvolution(root);
   }
   const result=discoverTerms(data,discoveryAbstracts,discoveryWatch);
   const intro=el("div","panel discover-intro");

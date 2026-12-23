@@ -239,7 +239,7 @@ _CATALOG = (
 
 
 def _demo() -> list[dict]:
-    """Fourteen fictional editions with stable scope and explicit coverage."""
+    """Sixty fictional editions with stable scope and explicit coverage."""
     # Each row has seven previous-window days followed by seven current days.
     # The series intentionally includes growth, a decline to zero, small samples,
     # a zero baseline and a term with enough support for a normal comparison.
@@ -258,10 +258,24 @@ def _demo() -> list[dict]:
         "foundation models": 9,
     }
     batches = []
-    for i in range(13, -1, -1):
+    for i in range(13, -47, -1):
         day = datetime(2026, 6, 12, 9, tzinfo=UTC) - timedelta(days=13 - i)
         day_keywords: dict[int, list[str]] = {}
-        for term, counts in frequencies.items():
+        # Extend the original two weeks with a separate, deterministic history.
+        if i < 0:
+            earlier = i < -16
+            for term, base, size in [
+                ("temporal graph", 0, 3 if earlier else 7),
+                ("link prediction", 4, 8 if earlier else 3),
+                ("graph learning", 7, 4),
+                ("domain shift", 2, 6),
+            ]:
+                idx = (base + (-i - 1) % size) % len(_CATALOG)
+                day_keywords.setdefault(idx, []).append(term)
+            if i % 3 == 0:
+                alias = "graph encoders" if i % 2 else "graph-encoder"
+                day_keywords.setdefault((-i // 3) % 6, []).append(alias)
+        for term, counts in frequencies.items() if i >= 0 else ():
             # Number each term independently inside its seven-day window. This
             # keeps a term's demo paper IDs unique within a window and lets two
             # terms point at the same fictional paper without double-counting it.
@@ -305,7 +319,7 @@ def _demo() -> list[dict]:
             )
         batches.append(
             dict(
-                id=f"demo-{i + 1}",
+                id=f"demo-{i + 1}" if i >= 0 else f"demo-history-{-i}",
                 time=day.isoformat(),
                 generated_at=(day + timedelta(days=1, hours=1)).isoformat(),
                 candidates=len(items) + 5,
@@ -393,6 +407,8 @@ def render_page(data: dict, *, live: bool = False) -> str:
             "library.js",
             "trends.js",
             "discover.js",
+            "evolution.js",
+            "evolution-view.js",
             "discovery-view.js",
             "graph.js",
             "canvas.js",
@@ -408,7 +424,7 @@ def render_page(data: dict, *, live: bool = False) -> str:
     )
     style = "\n".join(
         assets.joinpath(n).read_text(encoding="utf-8")
-        for n in ("app.css", "studio.css", "graph.css", "discover.css")
+        for n in ("app.css", "studio.css", "graph.css", "discover.css", "evolution.css")
     )
     if live:
         template = template.replace(
