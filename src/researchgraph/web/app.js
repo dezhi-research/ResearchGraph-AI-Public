@@ -52,6 +52,8 @@ function notice(msg) {
   $("notice").textContent += msg+" ";
 }
 const {batches, demo} = data;
+const observations=batches.filter(b=>!b.archive_day&&b.report_integrity!=="invalid"&&
+  !b.ambiguous_intent&&!b.coverage_superseded);
 const library = new Map();
 for (const batch of batches) {
   for (const p of batch.items) {
@@ -82,14 +84,14 @@ $("subjects").textContent = topics.length;
 $("editions").textContent = batches.length;
 for (const topic of topics) $("topic").add(new Option(topic,topic));
 for (const b of batches) {
-  $("edition").add(new Option(b.time.slice(0,16).replace("T"," ")+" UTC  ·  "+b.id.slice(0,8),b.id));
+  $("edition").add(new Option((b.archive_day?"补采 "+b.archive_day+" · ":"")+b.time.slice(0,16).replace("T"," ")+" UTC  ·  "+b.id.slice(0,8),b.id));
 }
 function trend() {
-  if (!batches.length) return;
-  const end = Date.parse(batches[0].time.slice(0,10));
+  if (!observations.length) { $("range").textContent="暂无日常采集"; return; }
+  const end = Date.parse(observations[0].time.slice(0,10));
   const days = Array.from({length:7},(_,i)=>new Date(end-(6-i)*86400000).toISOString().slice(0,10));
   const counts = days.map(day=>{
-    const hits = batches.filter(b=>b.time.startsWith(day));
+    const hits = observations.filter(b=>b.time.startsWith(day));
     return hits.length ? new Set(hits.flatMap(b=>b.items.map(p=>p.paper_id))).size : null;
   });
   $("range").textContent = "按日去重 · UTC";
@@ -122,6 +124,44 @@ function trend() {
   });
   $("chart").append(chart,labels);
 }
+function showHistory() {
+  const root=$("historyStatus");
+  const asOf=demo&&batches.length?trendDate(batches[0].time):new Date().toISOString().slice(0,10);
+  const {days,latest,archived,other}=historyCoverage(batches,data.issues||[],asOf);
+  const count=n=>days.slice(0,n).filter(d=>d.state==="complete").length;
+  const status=days[0].state==="uncertain"?"今日数据需核对":
+    latest===asOf?"今日已采集":latest?"最近日常采集 "+latest:"暂无日常采集";
+  const title=el("div","spread");
+  title.append(el("strong",null,"采集记录 · "+(demo?"虚构演示":status)),
+    el("span",null,"截至 "+asOf+" UTC"));
+  const meters=el("div","history-meters");
+  for(const n of [14,60]) {
+    const item=el("div"),meter=el("progress");
+    meter.max=n;meter.value=count(n);
+    meter.setAttribute("aria-label","近 "+n+" 天采集完整天数");
+    item.append(el("span",null,"近 "+n+" 天 · 完整 "+count(n)+"/"+n+" 天"),meter);
+    meters.append(item);
+  }
+  const info=el("details");
+  info.append(el("summary",null,"查看缺口与补采记录 · 历史补采 "+archived+" 份"),
+    el("p",null,"按本地日报计算，包含当天。只统计正常滚动采集，不能据此确认定时任务已开启、自然日已结束或两期可比。"));
+  for(const [type,label] of [["missing","无日报"],["uncertain","采集不全或口径不明"]]) {
+    const list=days.filter(d=>d.state===type).map(d=>d.date);
+    info.append(el("p",null,label+" · "+(list.join("、")||"无")));
+  }
+  if(other) info.append(el("p",null,"其他时间范围或元数据不足的日报 "+other+" 份。"));
+  for(const batch of batches.filter(b=>b.archive_day)) {
+    info.append(button("投稿日 "+batch.archive_day+" · "+batch.items.length+" 篇推荐 · "+
+      (batch.collection_status==="complete"?"完整":"覆盖不足"),"outline",()=>{
+      $("edition").value=batch.id;switchPage("daily");
+    }));
+  }
+  root.append(title,meters);
+  if(latest&&days[0].state==="uncertain")
+    root.append(el("p",null,"最近日常采集 "+latest+" · 请检查采集覆盖和日报文件。"));
+  root.append(info);
+}
+showHistory();
 trend();
 evolutionOpen=!live&&seed.view==="evolution";
 let page=evolutionOpen?"discover":!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
@@ -217,6 +257,7 @@ function daily() {
   head.append(el("h2",null,batch.time.slice(0,10)+" · 科研日报"),
     el("p",null,"候选 "+batch.candidates+" 篇  ·  推荐 "+batch.items.length+" 篇  ·  "+(batch.incomplete?"结果不完整":"结果完整")),
     el("p",null,"批次 "+batch.id));
+  if(batch.archive_day) head.append(el("p",null,"历史补采 · UTC 投稿日 "+batch.archive_day+"，不计入日常趋势。"));
   for(const w of batch.warnings) head.append(el("div","warning",w));
   $("brief").replaceChildren(head,...batch.items.map(row));
   if(!batch.items.length) $("brief").append(el("div","empty","本批次无推荐论文。"));
@@ -237,6 +278,7 @@ function render() {
   }
   const welcome=live&&!batches.length&&page==="all";
   $("welcome").hidden=!welcome;
+  $("historyStatus").hidden=page!=="all";
   $("overview").hidden=page!=="all" || !batches.length;
   $("discover").hidden=page!=="discover";
   $("graph").hidden=page!=="graph";

@@ -273,9 +273,28 @@ function trendPapers(window) {
   return byTerm;
 }
 
+function historyCoverage(batches,issues,asOf) {
+  const rolling=batches.filter(b=>b.rolling&&b.report_integrity!=="invalid"&&
+    !b.coverage_superseded&&trendDate(b.time));
+  const archived=batches.filter(b=>b.archive_day);
+  const other=batches.filter(b=>!b.rolling&&!b.archive_day);
+  const bad=new Set([...issues.map(trendIssueDate),...other.map(b=>trendDate(b.time))]);
+  const days=Array.from({length:60},(_,i)=>{
+    const date=trendDayAdd(asOf,-i);
+    const reports=rolling.filter(b=>trendDate(b.time)===date);
+    const state=bad.has(date)||reports.some(b=>b.collection_status!=="complete")?"uncertain":
+      reports.length?"complete":"missing";
+    return {date,state};
+  });
+  const latest=rolling.map(b=>trendDate(b.time)).sort(trendOrder).at(-1);
+  return {days,latest,archived:archived.length,other:other.length};
+}
+
 function trendPeriods(batches,issues=[],span=7) {
   if(span!==7&&span!==30) throw RangeError("Expected 7 or 30 days");
-  const dated=(Array.isArray(batches)?batches:[]).filter(b=>b&&trendDate(b.time));
+  const dated=(Array.isArray(batches)?batches:[]).filter(b=>b&&!b.archive_day&&
+    b.report_integrity!=="invalid"&&!b.ambiguous_intent&&!b.coverage_superseded&&
+    trendDate(b.time));
   if(!dated.length) return null;
   const asOf=dated.map(b=>trendDate(b.time)).sort(trendOrder).at(-1);
   const cleanIssues=(Array.isArray(issues)?issues:[]).filter(issue=>trendIssueDate(issue));
@@ -362,9 +381,12 @@ function trendKeywordEvidenceText(window) {
 
 function trendKeywordWarning(batches,issues=[]) {
   let bad=0;
-  for(const batch of Array.isArray(batches)?batches:[])
+  for(const batch of Array.isArray(batches)?batches:[]) {
+    if(batch.coverage_superseded||batch.ambiguous_intent||
+      batch.report_integrity==="invalid") continue;
     for(const item of Array.isArray(batch.items)?batch.items:[])
       if(!trendEvidenceUsable(item.keyword_evidence)) bad++;
+  }
   const dateIssues=(Array.isArray(issues)?issues:[]).filter(issue=>trendIssueDate(issue));
   if(!bad&&!dateIssues.length) return "";
   const parts=[];
@@ -383,7 +405,7 @@ function renderTermTrends(batches,issues=[]) {
   const report=trendComparison(batches,issues),meta=$("trendMeta"),notices=$("trendNotices"),list=$("trendList");
   for(const node of [meta,notices,list]) node.replaceChildren();
   if(!report) {
-    meta.append(el("p","trend-muted","暂无历史日报，无法建立统计截止日和两个 UTC 日历窗口。"));
+    meta.append(el("p","trend-muted","暂无历史日报可供比较，历史补采不会填补当时的推荐记录。"));
     return report;
   }
   meta.append(

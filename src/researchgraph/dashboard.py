@@ -14,6 +14,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, StrictInt
 
+from .history import ambiguous_boundary, archive_day, audit_published_reports, is_rolling
 from .insights import attach_abstracts, claims, keyword_evidence
 
 _MARK = "<!doctype html><!-- ResearchGraph local dashboard v1 -->"
@@ -155,6 +156,12 @@ class Brief(BaseModel):
         return {
             "id": str(self.run_id),
             "time": instant.isoformat(),
+            "archive_day": archive_day(query, instant),
+            "rolling": is_rolling(query, instant),
+            "ambiguous_intent": ambiguous_boundary(query, instant),
+            "collection_intent": None,
+            "report_integrity": "unknown",
+            "coverage_superseded": False,
             "generated_at": (
                 self.generated_at.astimezone(UTC).isoformat() if self.generated_at else None
             ),
@@ -212,7 +219,13 @@ def _read(reports: Path, issues: list[dict[str, str]] | None = None) -> tuple[li
                 except (ValueError, OSError, OverflowError, RecursionError, RuntimeError):
                     skipped += 1
                     if issues is not None:
-                        issues.append({"date": day.name, "code": "report_invalid"})
+                        issues.append(
+                            {
+                                "date": day.name,
+                                "code": "report_invalid",
+                                "run_id": folder.name,
+                            }
+                        )
     batches.sort(key=lambda b: (b["time"], b["id"]), reverse=True)
     return batches, skipped
 
@@ -319,6 +332,7 @@ def _demo() -> list[dict]:
             )
         batches.append(
             dict(
+                rolling=True,
                 id=f"demo-{i + 1}" if i >= 0 else f"demo-history-{-i}",
                 time=day.isoformat(),
                 generated_at=(day + timedelta(days=1, hours=1)).isoformat(),
@@ -356,6 +370,8 @@ def build_dashboard(
         raise ValueError("Linked reports directory")
     issues: list[dict[str, str]] = []
     batches, skipped = (_demo(), 0) if demo else _read(reports, issues)
+    if not demo:
+        skipped = audit_published_reports(root, batches, issues, skipped, strict=False)
     if with_abstracts:
         if demo:
             raise ValueError("Demo cannot read a local database")

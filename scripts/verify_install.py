@@ -116,6 +116,11 @@ demo=Path('reports/demo.html').read_text(encoding='utf-8')
 assert 'id="recommendationTrends"' in demo and 'renderTermTrends(' in demo
 state=Studio(Path('studio-verify.yaml'), demo=True).state()
 assert len(state['batches']) == 60 and state['issues'] == []
+from researchgraph.history import snapshot
+from datetime import datetime, UTC
+assert snapshot(Path("missing-history"), datetime.now(UTC))["unique_papers"] is None
+assert not Path("missing-history").exists()
+assert 'historyStatus' in demo and 'historyCoverage(' in demo
 assert 'renderEvolution(' in demo and 'evolutionSeries(' in demo
 assert all('collection_status' in batch for batch in state['batches'])
 print('Installed wheel, CLI, template and migrations OK',researchgraph.__version__)

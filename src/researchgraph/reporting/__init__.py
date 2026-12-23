@@ -13,7 +13,11 @@ from ..batches import FrozenBatch
 from .models import ReportData, build, stamp
 from .render import json_report, markdown
 
-__all__ = ["ReportData", "build", "directory", "guard", "publish"]
+__all__ = ["GuardBusy", "ReportData", "build", "directory", "guard", "pair_digest", "publish"]
+
+
+class GuardBusy(OSError):
+    """Another process holds the requested local lock."""
 
 
 def directory(root: Path, batch: FrozenBatch) -> Path:
@@ -21,22 +25,35 @@ def directory(root: Path, batch: FrozenBatch) -> Path:
 
 
 @contextmanager
-def guard(root: Path):
-    """Serialize analysis and publication across local CLI processes, without a DB lock."""
-    with (root / "data" / "publication.lock").open("a+b") as lock:
-        if os.name == "nt":
-            import msvcrt
+def guard(root: Path, *, history: bool = False, collection: bool = False):
+    """Serialize collection, analysis or publication without holding a DB lock."""
+    if history and collection:
+        raise ValueError("collection lock requested twice")
+    name = "history.lock" if history or collection else "publication.lock"
+    with (root / "data" / name).open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
 
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
 
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise GuardBusy("Another local collection or publication is in progress") from None
         yield
 
 
 def _pair(data: ReportData) -> dict[str, bytes]:
     return {"report.md": markdown(data).encode(), "report.json": json_report(data).encode()}
+
+
+def pair_digest(contents: dict[str, bytes]) -> str:
+    """Hash the two published report files in their canonical order."""
+    return hashlib.sha256(
+        b"\0".join(contents[name] for name in ("report.md", "report.json"))
+    ).hexdigest()
 
 
 def _verify(folder: Path, data: ReportData) -> str:
@@ -49,7 +66,7 @@ def _verify(folder: Path, data: ReportData) -> str:
         path = folder / name
         if not path.is_file() or path.is_symlink() or path.read_bytes() != content:
             raise ValueError("report differs from frozen data")
-    return hashlib.sha256(b"\0".join(expected.values())).hexdigest()
+    return pair_digest(expected)
 
 
 def publish(

@@ -157,7 +157,9 @@ def test_skipped_corrupt_report_keeps_its_known_date(tmp_path):
     issues = []
     batches, skipped = _read(tmp_path / "reports", issues)
     assert len(batches) == 1 and skipped == 1
-    assert issues == [{"date": report["started_at"][:10], "code": "report_invalid"}]
+    assert issues == [
+        {"date": report["started_at"][:10], "code": "report_invalid", "run_id": "broken"}
+    ]
 
 
 def test_all_reports_on_a_day_corrupt_are_not_a_zero_batch(tmp_path):
@@ -183,7 +185,9 @@ def test_static_payload_carries_quality_issues_without_changing_report(tmp_path)
     assert doc.read_bytes() == original
     html = out.read_text(encoding="utf-8")
     payload = json.loads(html.split('id="payload">')[1].split("</script>")[0])
-    assert payload["issues"] == [{"date": "2026-06-12", "code": "report_invalid"}]
+    assert payload["issues"] == [
+        {"date": "2026-06-12", "code": "report_invalid", "run_id": "broken"}
+    ]
     assert payload["batches"][0]["collection_status"] == "complete"
 
 

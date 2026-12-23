@@ -79,9 +79,13 @@ function hotspots() {
   const issues=typeof data!=="undefined"&&Array.isArray(data.issues)?data.issues:[];
   const quality=trendKeywordWarning(batches,issues),qualityBox=$("hotspotQuality");
   if(qualityBox) { qualityBox.hidden=!quality; qualityBox.textContent=quality; }
-  const terms=hotTerms(papers), days=termWeek(batches,issues), box=$("hotspots");
+  const regular=batches.filter(b=>!b.archive_day&&b.report_integrity!=="invalid"&&
+    !b.ambiguous_intent&&!b.coverage_superseded);
+  const active=regular.length===batches.length?papers:
+    [...new Map(regular.flatMap(b=>b.items).reverse().map(p=>[p.paper_id,p])).values()];
+  const terms=hotTerms(active), days=termWeek(regular,issues), box=$("hotspots");
   box.replaceChildren();
-  if(!terms.length) return box.append(el("p","empty","暂无匹配的关键词。"));
+  if(!days.length||!terms.length) return box.append(el("p","empty","暂无匹配的关键词。"));
   $("weekLabel").textContent=days[0].date+" 至 "+days[6].date.slice(5)+" · UTC";
   for(const [term,n] of terms.slice(0,12)) {
     const b=button("","term",()=>{

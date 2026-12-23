@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.1.0.dev26
+
+- Added a read-only local history summary, model-free daily collection with verified reuse and resumable publication, and single-day arXiv backfill using the existing SQLite archive.
+- Added coverage and missing-date indicators to the library. Past UTC calendar-day collections are labeled and kept out of rolling recommendation trends.
+- Serialized all local collection entrances with a shared nonblocking collection lock, so history cannot race ordinary or Studio collection into duplicate requests.
+- Added digest/path/date auditing for published report pairs, dated quality issues and distinct input, integrity and quality exit codes. Retry coverage and trend evidence now uses the same run/config identity; earlier partial/truncated reports are superseded only by a strictly later valid complete run with the same identity. No migration is required.
+- Allowed an already-finished UTC day at the exact midnight boundary and recorded explicit collection intent in existing diagnostics to distinguish boundary rolling runs from backfills. Legacy ambiguous records remain conservative.
+- Fixed second-pass history reuse: legacy intent-less midnight records cannot be reused by later daily or backfill commands, and a report pair being valid no longer clears the ambiguity without window-consistent intent. A later or same-timestamp partial/truncated attempt now blocks reuse of an older complete run in the same identity until a fresh complete publication succeeds.
+
 ### 0.1.0.dev25
 
 - Added offline topic evolution for adjacent 7-day and 30-day windows, optional spelling and plural grouping, daily paper evidence, phase filters and research questions grounded in newly matching papers.

@@ -46,6 +46,8 @@ class Pipeline:
         clock: Callable[[], datetime] = utc_now,
         ranker: Ranker | None = None,
         selected: Callable[[UUID], None] | None = None,
+        intent: str | None = None,
+        collection_locked: bool = False,
     ):
         self.root = root.resolve()
         self.repo = repo
@@ -55,6 +57,8 @@ class Pipeline:
         self.clock = clock
         self.ranker = ranker or KeywordRanker()
         self.selected = selected
+        self.intent = intent
+        self.collection_locked = collection_locked
         self.step = "fetch"
 
     def run(self, start: datetime | None = None, end: datetime | None = None) -> RunSummary:
@@ -80,7 +84,12 @@ class Pipeline:
             if self.collector is not None
             else ArxivCollector(clock=self.clock)
         )
-        with lane as collector:
+        lock = (
+            nullcontext()
+            if self.collection_locked
+            else reporting.guard(self.root, collection=True)
+        )
+        with lock, lane as collector:
             stats = collect_batch(
                 self.repo,
                 collector,
@@ -89,6 +98,7 @@ class Pipeline:
                 start=start,
                 end=end,
                 started=self.selected,
+                intent=self.intent,
             )
         return self.repo.load_batch(stats.run_id)
 

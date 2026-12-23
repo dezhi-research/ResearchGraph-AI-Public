@@ -80,7 +80,7 @@ For your own library, run `researchgraph dashboard --open` beside your existing 
 - Search recommended papers by title, author, topic or scoring reason. The latest recommendation per arXiv ID appears in the library. Each brief retains its own list.
 - The seven-day chart ends on the latest batch date in UTC. A dash means no report. Zero means a report with no recommendations.
 - Bookmarks use browser storage for the same local file. Clearing browser data, changing profiles or moving the file may lose them.
-- Regenerate after adding reports. Exit 3 indicates skipped report folders. The page is a local snapshot and does not verify the original Markdown/JSON pair. Keep generated HTML private.
+- Regenerate after adding reports. Exit 3 indicates skipped report folders or failed report-integrity checks. When the companion database is readable, the page also checks its read-only metadata and the saved Markdown/JSON digest, even without `--with-abstracts`. Without a database the legacy report-only view is retained and such verification is unavailable. Keep generated HTML private.
 
 ### Abstracts, evidence and paper relationships
 
@@ -88,7 +88,7 @@ For your own library, run `researchgraph dashboard --open` beside your existing 
 researchgraph dashboard --with-abstracts --open
 ```
 
-The optional flag reads `data/researchgraph.sqlite3` in read-only mode. The run, arXiv ID, version and title must match the saved recommendation. Omit it to use JSON reports alone. Neither mode calls a model. Paper details display existing AI claims with visible report citations. Review the original text before relying on them.
+Without the flag, the page uses report JSON and, when available, only non-text run metadata from `data/researchgraph.sqlite3` to audit report integrity and coverage identity. The optional flag additionally reads abstracts; the run, arXiv ID, version and title must match the saved recommendation. Neither mode calls a model. Paper details display existing AI claims with visible report citations. Review the original text before relying on them.
 
 - **研究图谱** opens from navigation or paper details. Drag nodes, pan, zoom or reset. Click an author name, topic or matched keyword to browse papers. Use the page buttons to cycle through groups of seven labels on each side.
 - Choose up to six neighbors ranked by shared keywords, then shared topics and recommendation score, or switch to exact author-name overlap ranked by shared names and score. Names may refer to different people. Edges do not imply citations.
@@ -104,6 +104,19 @@ Open **新词发现** in the workbench or dashboard. Try `researchgraph studio -
 The view compares adjacent seven-day UTC windows ending on the latest collection start date. Each paper ID contributes its last observed version per window. Rules extract English bigrams, trigrams, acronyms and Chinese fragments from titles and optionally abstracts (static export requires `--with-abstracts`). Exact matches to reported keywords or topics are excluded. The workbench also filters current settings. Bigrams with exactly the same paper support in both windows as a longer trigram are grouped under the longer phrase.
 
 Two current papers qualify a candidate. With at least three, a zero previous count flags a newly observed term. A positive baseline requires at least doubling and a gain of two to flag rapid growth. Flagged terms come first, then net gain, current count and name. Windows with missing coverage, insufficient evidence, no papers or incompatible recorded scope show observations only. Unconfirmed day endings are marked as snapshots. The counts reflect a personal sample and can change with recommendation settings or volume.
+
+## Keep local collection history
+
+Run **researchgraph history** to inspect local coverage and the most recent database attempt offline. It needs no configuration and creates no database. For collection, run **researchgraph init** once and review the YAML research settings. These commands send search terms to arXiv and disable model calls regardless of the YAML model setting.
+
+~~~sh
+researchgraph history --daily
+researchgraph history --backfill 2026-12-03
+~~~
+
+The first command performs one rolling collection. A shared nonblocking collection lock covers ordinary `fetch`/`run`, Studio and both history commands; a concurrent attempt is rejected before a request or batch is created. Repeated runs for the same UTC date and settings verify the existing report or resume a completed acquisition. Partial or truncated acquisitions can be retried: a later complete report with the same UTC date, rolling mode, lookback, source, query fingerprint, ranker version and configuration identity supersedes the earlier incomplete attempt for coverage and trend evidence, while the original files and rows remain. If a later or same-timestamp partial/truncated attempt under that identity is still unresolved, an older complete run is not reused: the command must collect and publish a fresh complete run before it can be reused. A later partial report, a different identity, damaged evidence, missing legacy identity or an unresolved timestamp tie never overrides an earlier complete result. The second command selects one past UTC submission day, including a day whose right endpoint is exactly the current instant, disables older-paper revisits and retains the actual acquisition time. New runs store their collection intent in the existing diagnostics JSON, so no migration is needed. A verified report pair does not by itself establish intent: legacy ambiguous midnight records stay unattributed and cannot establish a trend cutoff until explicit window-consistent evidence exists. Both use the existing paper and version identities. Back up data/ and reports/ together.
+
+The library displays 14-day and 60-day coverage, missing dates and backfill links. Reported run IDs, dates, expected paths and Markdown/JSON digest pairs are audited in read-only mode; missing or damaged published reports are dated quality issues (exit 3) rather than ordinary gaps. Reusing a damaged or missing publication returns 1 without a new request or file write; invalid command input returns 2. Single past calendar-day queries remain available for reading but do not create historical recommendations in trend charts. Other custom windows may prevent comparison. The local commands do not install a scheduler. GitHub public briefs use separate temporary databases and seven-day artifacts.
 
 ## Explore topic evolution
 

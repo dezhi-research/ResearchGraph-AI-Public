@@ -116,7 +116,7 @@ function renderDiscovery() {
   intro.append(top);
   root.append(intro,error);
   if(!result) {
-    intro.append(el("p",null,"还没有可分析的日报。收录论文后可从标题发现新词。"));
+    intro.append(el("p",null,"暂无可分析的日常采集记录，历史补采仅在论文库和日报中展示。"));
   } else {
     const {current,previous}=result.report;
     const periods=el("div","discover-periods");

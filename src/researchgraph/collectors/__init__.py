@@ -28,15 +28,21 @@ def collect_batch(
     start: datetime | None = None,
     end: datetime | None = None,
     started: Callable[[UUID], None] | None = None,
+    intent: str | None = None,
 ) -> BatchStats:
     """Freeze inputs, perform acquisition without a DB lock, then commit its outcome."""
     plan = QueryPlan.build(settings, now, start=start, end=end)
+    if intent is None:
+        intent = "rolling" if start is None and end is None else "custom"
     history = repo.history(plan.spec, plan.revisit_limit)
     run_id = repo.begin(plan.spec, settings)
     try:
         if started is not None:
             started(run_id)
         result = collector.collect(replace(plan, history=history))
+        result = replace(
+            result, diagnostics=replace(result.diagnostics, collection_intent=intent)
+        )
     except BaseException:
         repo.fail_batch(run_id)
         raise

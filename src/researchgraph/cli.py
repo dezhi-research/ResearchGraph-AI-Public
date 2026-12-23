@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
@@ -15,6 +15,7 @@ from .collectors.http import utc_now
 from .config import load_settings
 from .log import redact
 from .pipeline import Pipeline, Unavailable
+from .reporting import GuardBusy
 from .reporting.models import collection_stats, collection_warnings, stamp
 from .storage import SQLiteRepository
 
@@ -46,6 +47,7 @@ def _arguments(argv):
     )
     actions = parser.add_subparsers(required=True, dest="command")
     for name, help_text in {
+        "history": "Show local history, or explicitly collect one model-free arXiv batch.",
         "studio": "Launch a private, loopback-only reading workspace.",
         "dashboard": "Build a local HTML library from saved reports. No network calls.",
         "init": "Create a local UTF-8 configuration without overwriting it.",
@@ -64,7 +66,20 @@ def _arguments(argv):
             default=Path("researchgraph.yaml"),
             help="YAML file relative to cwd (default researchgraph.yaml)",
         )
-        if name == "studio":
+        if name == "history":
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument(
+                "--daily",
+                action="store_true",
+                help="Collect today's rolling window once per UTC day and configuration.",
+            )
+            mode.add_argument(
+                "--backfill",
+                type=date.fromisoformat,
+                metavar="YYYY-MM-DD",
+                help="Fetch one past UTC publication day separately from rolling trends.",
+            )
+        elif name == "studio":
             sub.add_argument(
                 "--demo",
                 action="store_true",
@@ -142,6 +157,12 @@ def main(
         _warn(f'Next: researchgraph {action} --config "{args.config}"{suffix}')
 
     try:
+        if command == "history" and not (args.daily or args.backfill):
+            from .history import snapshot
+
+            status = snapshot(config.parent, clock())
+            print(json.dumps(status, sort_keys=True))
+            return 3 if status["skipped"] else 0
         if command == "studio":
             from .local_server import serve
 
@@ -196,6 +217,25 @@ def main(
             recover("init")
             return 2
         root = config.parent.resolve()
+        if command == "history":
+            from .history import CollectionInputError, ReportIntegrityError, collect
+
+            try:
+                key, action, incomplete = collect(
+                    root, settings, args.backfill, collector=collector, clock=clock
+                )
+            except CollectionInputError:
+                _warn("Check the past UTC date, query and existing report pair.")
+                return 2
+            except ReportIntegrityError:
+                _warn(
+                    "Published report is missing, damaged or conflicts with its database "
+                    "record. "
+                    "No new request was made; files were left unchanged."
+                )
+                return 1
+            print(f"run_id={key} history={action} incomplete={int(incomplete)}")
+            return 1 if action == "failed" else 3 if incomplete else 0
         repo = SQLiteRepository(root / "data" / "researchgraph.sqlite3")
         repo.initialize()
         pipe = Pipeline(
@@ -286,6 +326,9 @@ def main(
     except Unavailable as exc:
         _warn(exc.message)
         recover(exc.next_command)
+    except GuardBusy:
+        _warn("Another local collection or publication is in progress. No request was made.")
+        recover(step)
     except (Exception, KeyboardInterrupt):
         if command == "run" and pipe is not None:
             step = pipe.step

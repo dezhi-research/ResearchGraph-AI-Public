@@ -95,6 +95,7 @@ class Diagnostics:
     groups: list[dict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     truncated: bool = False
+    collection_intent: str | None = None
 
 
 @dataclass(frozen=True)

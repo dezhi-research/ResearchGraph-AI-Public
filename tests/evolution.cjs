@@ -97,4 +97,40 @@ const tiny=sample();
 tiny.batches[46].items=[paper("x",["other"])];
 assert.equal(run(tiny).rows[0].phase,"萌芽");
 assert.equal(run(tiny).rows.find(t=>t.key==="other").phase,"观察中");
+const archive=sample();
+for(const b of archive.batches) b.rolling=true;
+const past={...archive.batches.at(-1),archive_day:"2025-12-03",rolling:false,
+  time:"2026-03-04T06:00:00Z",items:[paper("other",["Archive only"])]};
+archive.batches.unshift(past);
+assert.equal(run(archive).period.asOf,week.period.asOf);
+assert.equal(run(archive).rows.length,week.rows.length);
+assert.equal(run({batches:[past]}),null);
+const coverage=ctx.historyCoverage(archive.batches,[],"2026-03-04");
+assert.equal(coverage.archived,1);
+assert.equal(coverage.days[0].state,"missing");
+assert.equal(coverage.latest,week.period.asOf);
+assert.equal(ctx.historyCoverage(archive.batches,[{date:coverage.latest}],coverage.latest).days[0].state,"uncertain");
+const superseded=sample().batches.map(b=>({...b,rolling:true}));
+const oldPartial={...superseded[59],id:"old-partial",
+  time:iso(Date.UTC(2026,0,1,9)+59*day-60000),collection_status:"partial",
+  coverage_superseded:true};
+superseded.push(oldPartial);
+assert.equal(ctx.historyCoverage(superseded,[],"2026-03-01").days[0].state,"complete");
+assert.equal(ctx.historyCoverage(superseded.map(b=>({...b,coverage_superseded:false})),[],"2026-03-01")
+  .days[0].state,"uncertain");
+const afterRetry=ctx.trendComparison(superseded,[]);
+assert.equal(afterRetry.terms[0].comparable,true);
+assert.equal(ctx.trendComparison(superseded.map(b=>({...b,coverage_superseded:false})),[])
+  .terms[0].comparable,false);
+assert.equal(ctx.trendPeriods([{...superseded[59],rolling:true,ambiguous_intent:true}]),null);
+assert.equal(ctx.trendKeywordWarning([{...superseded[59],coverage_superseded:true,
+  items:[{keyword_evidence:"missing"}]}],[]),"");
+const mixed=sample();
+const ordinary=run(mixed);
+const legacyMidnight={...mixed.batches[59],id:"legacy-midnight",rolling:false,
+  ambiguous_intent:true,time:"2026-03-02T00:00:00.000Z",generated_at:"2026-03-02T01:00:00.000Z",
+  items:[paper("legacy",["Legacy only"])]};
+const withLegacy=run({batches:[...mixed.batches,legacyMidnight]});
+assert.equal(withLegacy.period.asOf,ordinary.period.asOf);
+assert.deepEqual(withLegacy.rows,ordinary.rows);
 console.log("Evolution windows, lifecycle boundaries, aliases, dates and evidence passed.");

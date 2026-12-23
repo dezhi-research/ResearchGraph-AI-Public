@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
@@ -17,6 +17,44 @@ from ..ranking import RankedBatch
 from ..schemas import RunSpec
 from . import analyses, batches, scores
 from .batches import stamp as _timestamp
+
+_COLLECTION_INTENTS = {"rolling", "daily", "backfill", "custom"}
+
+
+def _recorded_intent(raw: object) -> str | None:
+    """Old rows without intent stay None; malformed or unknown intent is invalid."""
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        return "invalid"
+    if not isinstance(value, dict):
+        return "invalid"
+    intent = value.get("collection_intent")
+    if intent is None:
+        return None
+    return intent if intent in _COLLECTION_INTENTS else "invalid"
+
+
+def _window_intent(
+    start: datetime, end: datetime, started: datetime, recorded: str | None
+) -> str | None:
+    rolling = start < end and end == started
+    calendar_day = start.time().isoformat() == "00:00:00" and end - start == timedelta(days=1)
+    ambiguous = rolling and calendar_day
+    if recorded in {"daily", "rolling"}:
+        return "daily" if rolling else None
+    if recorded == "backfill":
+        return "backfill" if calendar_day and start < end <= started else None
+    if recorded == "custom":
+        return "custom"
+    if recorded is None:
+        if ambiguous:
+            return None
+        if rolling:
+            return "daily"
+        if calendar_day and start < end <= started:
+            return "backfill"
+    return None
 
 
 def _migrate(db: sqlite3.Connection, scripts: list[tuple[int, str]]) -> None:
@@ -145,6 +183,61 @@ class SQLiteRepository:
         if row is None:
             raise KeyError(run_id)
         return Settings.from_snapshot(*row)
+
+    def completed_window(
+        self, spec: RunSpec, config_hash: str, *, daily: bool, intent: str | None = None
+    ) -> UUID | None:
+        """Reuse a complete acquisition only if no later/same-time incomplete attempt exists."""
+        with self._connect() as db:
+            where = (
+                "config_hash=? AND source=? AND query_hash=? "
+                "AND coverage IN ('complete','partial','truncated') "
+                "AND status IN ('fetched','ranked','analyzed','reported')"
+            )
+            params = (config_hash, spec.source, spec.query_hash)
+            if daily:
+                where += " AND substr(started_at,1,10)=?"
+                params += (spec.started_at.date().isoformat(),)
+            else:
+                where += " AND window_start=? AND window_end=?"
+                params += (_timestamp(spec.window_start), _timestamp(spec.window_end))
+            rows = db.execute(
+                "SELECT run_id,started_at,window_start,window_end,coverage,"
+                "diagnostics_json,rowid "
+                "FROM collection_runs WHERE " + where + " ORDER BY started_at DESC,rowid DESC",
+                params,
+            )
+            wanted = (
+                intent
+                if intent in {"daily", "backfill"}
+                else ("daily" if daily else "backfill")
+            )
+            duration = spec.window_end - spec.window_start
+            attempts: list[tuple[datetime, int, str, str]] = []
+            for run_id, started, start, end, coverage, raw, rowid in rows:
+                try:
+                    started_at = datetime.fromisoformat(started)
+                    start_at, end_at = (
+                        datetime.fromisoformat(start),
+                        datetime.fromisoformat(end),
+                    )
+                except (TypeError, ValueError):
+                    continue
+                if end_at - start_at != duration:
+                    continue
+                if (
+                    _window_intent(start_at, end_at, started_at, _recorded_intent(raw))
+                    != wanted
+                ):
+                    continue
+                attempts.append((started_at, rowid, coverage, run_id))
+            if not attempts:
+                return None
+            latest = max(started for started, _, _, _ in attempts)
+            last = [attempt for attempt in attempts if attempt[0] == latest]
+            if any(coverage != "complete" for _, _, coverage, _ in last):
+                return None
+            return UUID(max(last, key=lambda attempt: attempt[1])[3])
 
     def latest(self, config_hash: str, *, ranked: bool) -> UUID | None:
         """Prefer usable runs, breaking identical UTC timestamps by insertion order."""

@@ -3,7 +3,9 @@
 import hashlib
 import json
 import re
+import shutil
 import sqlite3
+import threading
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -48,6 +50,16 @@ def entry(n=1, title=TITLE, abstract=ABSTRACT, author="A. Fiction", version=1):
 def feed(*entries):
     return (
         '<feed xmlns="http://www.w3.org/2005/Atom">' + "".join(entries) + "</feed>"
+    ).encode()
+
+
+def partial_feed(*entries, total=2):
+    return (
+        '<feed xmlns="http://www.w3.org/2005/Atom"'
+        ' xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+        f"<opensearch:totalResults>{total}</opensearch:totalResults>"
+        + "".join(entries)
+        + "</feed>"
     ).encode()
 
 
@@ -177,6 +189,749 @@ class Lab:
 def lab(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     return Lab(tmp_path / "科研 工作区")
+
+
+def test_history_read_only_in_empty_directory(lab, capsys):
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert len(status["missing_14"]) == 14
+    assert status["unique_papers"] is None and status["latest_attempt"] is None
+    assert not lab.root.exists() and not lab.requests
+
+
+def test_history_daily_is_model_free_and_reuses_only_same_settings(lab, capsys):
+    lab.init(enabled=True)
+    original = lab.cfg.read_bytes()
+    assert lab.call("history", "--daily") == 0
+    assert lab.call("history", "--daily") == 0
+    assert "history=reused" in capsys.readouterr().out
+    assert len(lab.requests) == 1 and not lab.models and lab.cfg.read_bytes() == original
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == status["complete_days_60"] == 1
+    assert status["rolling_reports"] == status["unique_papers"] == 1
+    assert status["latest_attempt"]["status"] == "reported"
+    cfg = yaml.safe_load(original)
+    cfg["research"]["top_k"] = 1
+    lab.configure(cfg)
+    lab.pages = [feed(entry()), feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    lab.now += timedelta(days=1)
+    assert lab.call("history", "--daily") == 0
+    assert len(lab.requests) == 3 and not lab.models
+
+
+def test_history_backfill_keeps_true_acquisition_time(lab, capsys):
+    from researchgraph.dashboard import _read
+
+    lab.init(enabled=True)
+    assert lab.call("history", "--daily") == 0
+    lab.pages = [feed(entry())]
+    for _ in range(2):
+        assert lab.call("history", "--backfill", "2026-12-20") == 0
+    assert len(lab.requests) == 2 and not lab.models
+    assert "202612200000 TO 202612210000" in lab.requests[-1].url.params["search_query"]
+    batches, skipped = _read(lab.root / "reports")
+    assert not skipped and len(batches) == 2
+    archive = next(b for b in batches if b["archive_day"])
+    assert archive["archive_day"] == "2026-12-20" and not archive["rolling"]
+    assert archive["time"].startswith("2026-12-21")
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["backfill_reports"] == status["rolling_reports"] == 1
+    assert status["unique_papers"] == status["paper_versions"] == 1
+    assert "2026-12-20" in status["missing_14"]
+
+
+@pytest.mark.parametrize(
+    "day", ["2026-12-21", "2026-12-22", "invalid", "2026-02-29", "9999-12-31"]
+)
+def test_history_forbids_unfinished_or_invalid_day(lab, day):
+    lab.init()
+    assert lab.call("history", "--backfill", day) == 2
+    assert not lab.requests
+
+
+@pytest.mark.parametrize(
+    ("offset_us", "expected"),
+    [(-1, 2), (0, 0), (1, 0)],
+)
+def test_history_backfill_utc_midnight_boundary(lab, offset_us, expected):
+    lab.init()
+    lab.now = datetime(2026, 12, 21, 0, 0, tzinfo=UTC) + timedelta(microseconds=offset_us)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--backfill", "2026-12-20") == expected
+    assert len(lab.requests) == (0 if expected == 2 else 1)
+
+
+def test_history_retries_failed_and_rejects_changed_published_report(lab, capsys):
+    lab.init()
+    lab.pages = [503, feed(entry())]
+    assert lab.call("history", "--daily") == 1
+    assert lab.call("history", "--daily") == 0
+    path = next((lab.root / "reports").glob("*/*/report.json"))
+    path.write_bytes(b"{}")
+    assert lab.call("history", "--daily") != 0
+    assert len(lab.requests) == 2 and path.read_bytes() == b"{}"
+    capsys.readouterr()
+    assert lab.call("history") == 3
+    status = json.loads(capsys.readouterr().out)
+    assert status["uncertain_14"] == ["2026-12-21"] and status["skipped"] == 1
+
+
+def test_history_resumes_complete_unpublished_fetch(lab):
+    lab.init()
+    assert lab.call("fetch") == 0
+    assert lab.call("history", "--daily") == 0
+    assert len(lab.requests) == 1
+    assert len(list((lab.root / "reports").glob("*/*/report.json"))) == 1
+
+
+def test_history_lock_blocks_every_collection_entry(lab, capsys):
+    lab.init()
+    lab.repo.initialize()
+    with reporting.guard(lab.root, history=True):
+        assert lab.call("history", "--daily") == 1
+        assert lab.call("fetch") == 1
+        assert lab.call("run") == 1
+    assert not lab.requests
+    assert "Another local collection" in capsys.readouterr().err
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    assert len(lab.requests) == 1
+
+
+def test_studio_collection_refuses_while_collection_lock_is_held(lab):
+    from researchgraph.studio import Refusal, Studio
+
+    lab.init()
+    lab.repo.initialize()
+    app = Studio(lab.cfg)
+    with reporting.guard(lab.root, collection=True), pytest.raises(Refusal):
+        app.run({"op": "run", "ticket": app.ticket, "confirm": "arxiv"})
+    assert not lab.requests
+    assert not app.busy
+
+
+def test_history_lock_releases_after_failed_collection(lab):
+    lab.init()
+    lab.pages = [503, feed(entry())]
+    assert lab.call("history", "--daily") == 1
+    assert lab.call("fetch") == 0
+    assert len(lab.requests) == 2
+
+
+def test_history_daily_blocks_normal_fetch_barrier(lab, monkeypatch):
+    lab.init()
+    lab.pages = [feed(entry()), feed(entry())]
+    original = SQLiteRepository.completed_window
+    entered = threading.Event()
+    release = threading.Event()
+
+    def paused(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        entered.set()
+        release.wait(15)
+        return result
+
+    monkeypatch.setattr(SQLiteRepository, "completed_window", paused)
+    result = {}
+
+    def history_call():
+        result["history"] = lab.call("history", "--daily")
+
+    thread = threading.Thread(target=history_call)
+    thread.start()
+    try:
+        assert entered.wait(15)
+        assert lab.call("fetch") == 1
+    finally:
+        release.set()
+        thread.join(30)
+    assert result == {"history": 0}
+    assert len(lab.requests) == 1
+    with lab.repo._connect() as db:
+        assert db.execute("SELECT count(*) FROM collection_runs").fetchone()[0] == 1
+
+
+def test_ordinary_fetch_lock_blocks_history_barrier(lab, monkeypatch):
+    lab.init()
+    lab.pages = [feed(entry())]
+    original = ArxivCollector.collect
+    entered = threading.Event()
+    release = threading.Event()
+
+    def paused(self, plan):
+        entered.set()
+        assert release.wait(15)
+        return original(self, plan)
+
+    monkeypatch.setattr(ArxivCollector, "collect", paused)
+    result = {}
+
+    def fetch_call():
+        result["fetch"] = lab.call("fetch")
+
+    thread = threading.Thread(target=fetch_call)
+    thread.start()
+    try:
+        assert entered.wait(15)
+        writer = sqlite3.connect(lab.root / "data" / "researchgraph.sqlite3", timeout=1)
+        try:
+            writer.execute("BEGIN IMMEDIATE")
+            writer.rollback()
+        finally:
+            writer.close()
+        assert lab.call("history", "--daily") == 1
+        assert len(lab.requests) == 0
+    finally:
+        release.set()
+        thread.join(30)
+    assert result == {"fetch": 0}
+    assert len(lab.requests) == 1
+    with lab.repo._connect() as db:
+        assert db.execute("SELECT count(*) FROM collection_runs").fetchone()[0] == 1
+
+
+def test_exception_releases_collection_lock(lab, monkeypatch):
+    lab.init()
+    with monkeypatch.context() as patch:
+
+        def explode(self, plan):
+            raise RuntimeError("simulated collector failure")
+
+        patch.setattr(ArxivCollector, "collect", explode)
+        assert lab.call("fetch") == 1
+    lab.pages = [feed(entry())]
+    assert lab.call("fetch") == 0
+    assert len(lab.requests) == 1
+
+
+def test_history_retry_complete_supersedes_partial(lab, capsys):
+    from researchgraph.dashboard import build_dashboard
+    from researchgraph.studio import Studio
+
+    lab.init()
+    lab.pages = [partial_feed(entry()), 400, feed(entry())]
+    assert lab.call("history", "--daily") == 3
+    lab.now += timedelta(seconds=30)
+    assert lab.call("history", "--daily") == 0
+    assert len(lab.requests) == 3
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 1
+    assert "2026-12-21" not in status["uncertain_14"]
+    page, count, skipped = build_dashboard(lab.root)
+    assert (count, skipped) == (2, 0)
+    html = page.read_text(encoding="utf-8")
+    payload = json.loads(html.split('id="payload">')[1].split("</script>")[0])
+    superseded = [b for b in payload["batches"] if b["coverage_superseded"]]
+    assert len(superseded) == 1 and superseded[0]["collection_status"] == "incomplete"
+    state = Studio(lab.cfg).state()
+    assert len([b for b in state["batches"] if b["coverage_superseded"]]) == 1
+
+
+def test_history_retry_does_not_cross_config_identity(lab, capsys):
+    lab.init()
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("history", "--daily") == 3
+    lab.now += timedelta(seconds=30)
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["ranking"]["title"] = 2.5
+    lab.configure(cfg)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+
+
+def test_history_complete_then_partial_is_not_recovered_by_order(lab, capsys):
+    lab.init()
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    lab.now += timedelta(seconds=30)
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("run") != 0
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+
+
+def test_history_same_timestamp_does_not_guess_retry_order(lab, capsys):
+    lab.init()
+    lab.pages = [partial_feed(entry()), 400, feed(entry())]
+    assert lab.call("history", "--daily") == 3
+    assert lab.call("history", "--daily") == 0
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+
+
+def test_history_retry_cannot_cross_dates(lab, capsys):
+    lab.init()
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("history", "--daily") == 3
+    lab.now += timedelta(days=1)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 1
+    assert status["uncertain_14"] == ["2026-12-21"]
+
+
+def test_damaged_complete_retry_cannot_supersede_partial(lab, capsys):
+    lab.init()
+    lab.pages = [partial_feed(entry()), 400, feed(entry())]
+    assert lab.call("history", "--daily") == 3
+    lab.now += timedelta(seconds=30)
+    assert lab.call("history", "--daily") == 0
+    with lab.repo._connect() as db:
+        run_id, started = db.execute(
+            "SELECT run_id,started_at FROM collection_runs "
+            "ORDER BY started_at DESC,rowid DESC LIMIT 1"
+        ).fetchone()
+    folder = lab.root / "reports" / started[:10] / run_id
+    markdown = folder / "report.md"
+    markdown.write_bytes(markdown.read_bytes() + b"tampered")
+    capsys.readouterr()
+    assert lab.call("history") == 3
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+    assert status["skipped"] == 1
+
+
+def test_history_midnight_daily_and_backfill_keep_distinct_intent(lab, capsys):
+    from researchgraph.dashboard import build_dashboard
+
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 0, 0, tzinfo=UTC)
+    lab.pages = [feed(entry()), feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    assert lab.call("history", "--backfill", "2026-12-20") == 0
+    assert len(lab.requests) == 2
+    with lab.repo._connect() as db:
+        intents = [
+            json.loads(value).get("collection_intent")
+            for (value,) in db.execute(
+                "SELECT diagnostics_json FROM collection_runs ORDER BY rowid"
+            )
+        ]
+    assert intents == ["daily", "backfill"]
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["rolling_reports"] == status["complete_days_14"] == 1
+    assert status["backfill_reports"] == 1
+    page, count, skipped = build_dashboard(lab.root)
+    assert (count, skipped) == (2, 0)
+    payload = json.loads(
+        page.read_text(encoding="utf-8").split('id="payload">')[1].split("</script>")[0]
+    )
+    daily = next(b for b in payload["batches"] if b["rolling"])
+    archive = next(b for b in payload["batches"] if b["archive_day"])
+    assert daily["time"] == archive["time"]
+    assert archive["archive_day"] == "2026-12-20"
+    assert lab.call("history", "--daily") == 0
+    assert lab.call("history", "--backfill", "2026-12-20") == 0
+    assert len(lab.requests) == 2
+
+
+def test_ordinary_midnight_one_day_rolling_not_reused_as_backfill(lab):
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 0, 0, tzinfo=UTC)
+    lab.pages = [feed(entry()), feed(entry())]
+    assert lab.call("fetch") == 0
+    assert lab.call("history", "--backfill", "2026-12-20") == 0
+    assert len(lab.requests) == 2
+    with lab.repo._connect() as db:
+        intents = [
+            json.loads(value).get("collection_intent")
+            for (value,) in db.execute(
+                "SELECT diagnostics_json FROM collection_runs ORDER BY rowid"
+            )
+        ]
+    assert intents == ["rolling", "backfill"]
+
+
+def test_legacy_midnight_boundary_without_intent_is_not_reused_or_counted(lab, capsys):
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 0, 0, tzinfo=UTC)
+    lab.pages = [feed(entry()), feed(entry())]
+    assert lab.call("run") == 0
+    with lab.repo.transaction() as db:
+        (raw,) = db.execute("SELECT diagnostics_json FROM collection_runs").fetchone()
+        value = json.loads(raw)
+        value.pop("collection_intent")
+        db.execute(
+            "UPDATE collection_runs SET diagnostics_json=?",
+            (json.dumps(value),),
+        )
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["rolling_reports"] == status["complete_days_14"] == 0
+    assert status["other_reports"] == 1
+    assert status["uncertain_14"] == ["2026-12-21"]
+    assert lab.call("history", "--daily") == 0
+    assert len(lab.requests) == 2
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["rolling_reports"] == 1 and status["other_reports"] == 1
+    assert status["complete_days_14"] == 0
+
+
+@pytest.mark.parametrize("command", ["daily", "backfill"])
+def test_legacy_midnight_evidence_is_not_reused_at_a_later_time(lab, capsys, command):
+    from researchgraph.dashboard import build_dashboard
+    from researchgraph.studio import Studio
+
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 0, 0, tzinfo=UTC)
+    lab.pages = [feed(entry())]
+    assert lab.call("run") == 0
+    with lab.repo.transaction() as db:
+        old = UUID(db.execute("SELECT run_id FROM collection_runs").fetchone()[0])
+        (raw,) = db.execute("SELECT diagnostics_json FROM collection_runs").fetchone()
+        value = json.loads(raw)
+        value.pop("collection_intent")
+        db.execute(
+            "UPDATE collection_runs SET diagnostics_json=?",
+            (json.dumps(value),),
+        )
+    old_folder = next((lab.root / "reports").glob(f"*/{old}"))
+    old_pair = {path.name: path.read_bytes() for path in old_folder.iterdir()}
+    page, count, skipped = build_dashboard(lab.root)
+    assert (count, skipped) == (1, 0)
+    payload = json.loads(
+        page.read_text(encoding="utf-8").split('id="payload">')[1].split("</script>")[0]
+    )
+    stale = next(batch for batch in payload["batches"] if batch["id"] == str(old))
+    assert stale["rolling"] is False and stale["ambiguous_intent"] is True
+    stale = next(
+        batch for batch in Studio(lab.cfg).state()["batches"] if batch["id"] == str(old)
+    )
+    assert stale["rolling"] is False and stale["ambiguous_intent"] is True
+    lab.now = datetime(2026, 12, 21, 2, 0, tzinfo=UTC)
+    lab.pages = [feed(entry())]
+    before = len(lab.requests)
+    capsys.readouterr()
+    args = (
+        ["history", "--daily"]
+        if command == "daily"
+        else ["history", "--backfill", "2026-12-20"]
+    )
+    assert lab.call(*args) == 0
+    out = capsys.readouterr().out
+    fresh = UUID(re.search(r"run_id=([\da-f-]+)", out).group(1))
+    assert fresh != old and "history=collected" in out
+    assert len(lab.requests) == before + 1
+    with lab.repo._connect() as db:
+        row = db.execute(
+            "SELECT coverage,status,diagnostics_json FROM collection_runs WHERE run_id=?",
+            (str(fresh),),
+        ).fetchone()
+    assert row[0] == "complete" and row[1] == "reported"
+    assert json.loads(row[2])["collection_intent"] == command
+    assert {path.name: path.read_bytes() for path in old_folder.iterdir()} == old_pair
+    capsys.readouterr()
+    assert lab.call(*args) == 0
+    out = capsys.readouterr().out
+    assert "history=reused" in out
+    assert UUID(re.search(r"run_id=([\da-f-]+)", out).group(1)) == fresh
+    assert len(lab.requests) == before + 1
+    payload = json.loads(
+        build_dashboard(lab.root)[0]
+        .read_text(encoding="utf-8")
+        .split('id="payload">')[1]
+        .split("</script>")[0]
+    )
+    batches = {batch["id"]: batch for batch in payload["batches"]}
+    assert batches[str(old)]["ambiguous_intent"] is True
+    assert batches[str(fresh)]["ambiguous_intent"] is False
+    assert batches[str(fresh)]["rolling"] is (command == "daily")
+
+
+def test_history_daily_recovers_after_a_later_partial(lab, capsys):
+    from researchgraph.dashboard import build_dashboard
+    from researchgraph.studio import Studio
+
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 1, 0, tzinfo=UTC)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    first = UUID(re.search(r"run_id=([\da-f-]+)", out).group(1))
+    lab.now += timedelta(seconds=30)
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("run") == 3
+    with lab.repo._connect() as db:
+        rows = db.execute(
+            "SELECT run_id,coverage,status FROM collection_runs ORDER BY rowid"
+        ).fetchall()
+    assert [tuple(row[1:]) for row in rows] == [
+        ("complete", "reported"),
+        ("partial", "reported"),
+    ]
+    partial = UUID(rows[1][0])
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+    old_folder = next((lab.root / "reports").glob(f"*/{partial}"))
+    old_pair = {path.name: path.read_bytes() for path in old_folder.iterdir()}
+    lab.now += timedelta(hours=2)
+    lab.pages = [feed(entry())]
+    before = len(lab.requests)
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    fresh = UUID(re.search(r"run_id=([\da-f-]+)", out).group(1))
+    assert "history=collected" in out and fresh not in {first, partial}
+    assert len(lab.requests) == before + 1
+    with lab.repo._connect() as db:
+        latest = db.execute(
+            "SELECT coverage,status FROM collection_runs WHERE run_id=?", (str(fresh),)
+        ).fetchone()
+        assert tuple(latest) == ("complete", "reported")
+    assert {path.name: path.read_bytes() for path in old_folder.iterdir()} == old_pair
+    capsys.readouterr()
+    assert lab.call("history") == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 1
+    assert "2026-12-21" not in status["uncertain_14"]
+    payload = json.loads(
+        build_dashboard(lab.root)[0]
+        .read_text(encoding="utf-8")
+        .split('id="payload">')[1]
+        .split("</script>")[0]
+    )
+    superseded = {batch["id"] for batch in payload["batches"] if batch["coverage_superseded"]}
+    assert superseded == {str(partial)}
+    state = Studio(lab.cfg).state()
+    assert {batch["id"] for batch in state["batches"] if batch["coverage_superseded"]} == {
+        str(partial)
+    }
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    assert "history=reused" in out
+    assert UUID(re.search(r"run_id=([\da-f-]+)", out).group(1)) == fresh
+    assert len(lab.requests) == before + 1
+
+
+@pytest.mark.parametrize(
+    "field", ["config_hash", "query_hash", "window_start", "source", "intent"]
+)
+def test_later_partial_of_another_identity_does_not_block_reuse(lab, capsys, field):
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 1, 0, tzinfo=UTC)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    first = UUID(re.search(r"run_id=([\da-f-]+)", capsys.readouterr().out).group(1))
+    lab.now += timedelta(seconds=30)
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("run") == 3
+    with lab.repo.transaction() as db:
+        db.execute("DROP TRIGGER immutable_run_inputs")
+        if field == "intent":
+            (raw,) = db.execute(
+                "SELECT diagnostics_json FROM collection_runs WHERE coverage='partial'"
+            ).fetchone()
+            value = json.loads(raw)
+            value["collection_intent"] = "backfill"
+            db.execute(
+                "UPDATE collection_runs SET diagnostics_json=? WHERE coverage='partial'",
+                (json.dumps(value),),
+            )
+        elif field == "window_start":
+            db.execute(
+                "UPDATE collection_runs SET window_start=? WHERE coverage='partial'",
+                ("2026-12-19T01:00:00.000000+00:00",),
+            )
+        else:
+            db.execute(f"UPDATE collection_runs SET {field}='another' WHERE coverage='partial'")
+    lab.now += timedelta(hours=2)
+    before = len(lab.requests)
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    assert "history=reused" in out
+    assert UUID(re.search(r"run_id=([\da-f-]+)", out).group(1)) == first
+    assert len(lab.requests) == before
+
+
+def test_history_daily_same_timestamp_partial_blocks_old_complete(lab, capsys):
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 1, 0, tzinfo=UTC)
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("run") == 3
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    complete = UUID(re.search(r"run_id=([\da-f-]+)", capsys.readouterr().out).group(1))
+    lab.pages = [feed(entry())]
+    before = len(lab.requests)
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    assert "history=collected" in out
+    assert UUID(re.search(r"run_id=([\da-f-]+)", out).group(1)) != complete
+    assert len(lab.requests) == before + 1
+
+
+def test_a_damaged_later_partial_still_blocks_older_complete_reuse(lab, capsys):
+    lab.init()
+    cfg = yaml.safe_load(lab.cfg.read_text(encoding="utf-8"))
+    cfg["research"]["lookback_days"] = 1
+    cfg["collection"]["revisit_limit"] = 0
+    lab.configure(cfg)
+    lab.now = datetime(2026, 12, 21, 1, 0, tzinfo=UTC)
+    lab.pages = [feed(entry())]
+    assert lab.call("history", "--daily") == 0
+    first = UUID(re.search(r"run_id=([\da-f-]+)", capsys.readouterr().out).group(1))
+    lab.now += timedelta(seconds=30)
+    lab.pages = [partial_feed(entry()), 400]
+    assert lab.call("run") == 3
+    with lab.repo._connect() as db:
+        partial, started = db.execute(
+            "SELECT run_id,started_at FROM collection_runs WHERE coverage='partial'"
+        ).fetchone()
+    shutil.rmtree(lab.root / "reports" / started[:10] / partial)
+    lab.now += timedelta(hours=2)
+    lab.pages = [feed(entry())]
+    before = len(lab.requests)
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 0
+    out = capsys.readouterr().out
+    assert "history=collected" in out
+    assert UUID(re.search(r"run_id=([\da-f-]+)", out).group(1)) != first
+    assert len(lab.requests) == before + 1
+    capsys.readouterr()
+    assert lab.call("history") == 3
+    status = json.loads(capsys.readouterr().out)
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "code"),
+    [
+        ("missing_directory", "published_report_missing"),
+        ("missing_markdown", "published_report_invalid"),
+        ("missing_json", "report_invalid"),
+        ("malformed_json", "report_invalid"),
+        ("tampered_json", "published_report_invalid"),
+        ("tampered_markdown", "published_report_invalid"),
+        ("extra_file", "published_report_invalid"),
+    ],
+)
+def test_history_audits_published_report_pairs(lab, capsys, mode, code):
+    lab.init()
+    assert lab.call("history", "--daily") == 0
+    folder = next((lab.root / "reports").glob("*/*"))
+    json_path, md_path = folder / "report.json", folder / "report.md"
+    if mode == "missing_directory":
+        shutil.rmtree(folder)
+    elif mode == "missing_markdown":
+        md_path.unlink()
+    elif mode == "missing_json":
+        json_path.unlink()
+    elif mode == "malformed_json":
+        json_path.write_bytes(b"{not-json")
+    elif mode == "tampered_json":
+        data = json.loads(json_path.read_bytes())
+        data["items"][0]["title"] += " tampered"
+        json_path.write_text(json.dumps(data), encoding="utf-8")
+    elif mode == "tampered_markdown":
+        md_path.write_bytes(md_path.read_bytes() + b"tampered")
+    elif mode == "extra_file":
+        (folder / "extra.txt").write_text("unexpected", encoding="utf-8")
+    lab.requests.clear()
+    capsys.readouterr()
+    assert lab.call("history") == 3
+    status = json.loads(capsys.readouterr().out)
+    assert status["skipped"] == 1
+    assert status["complete_days_14"] == 0
+    assert status["uncertain_14"] == ["2026-12-21"]
+    issues = [issue for issue in status["issues"] if issue.get("date") == "2026-12-21"]
+    assert len(issues) == 1
+    assert issues[0]["code"] == code
+    assert len(lab.requests) == 0
+
+
+def test_history_daily_reports_integrity_error_without_new_request(lab, capsys):
+    lab.init()
+    assert lab.call("history", "--daily") == 0
+    folder = next((lab.root / "reports").glob("*/*"))
+    json_path = folder / "report.json"
+    json_path.write_bytes(b"{not-json")
+    lab.requests.clear()
+    capsys.readouterr()
+    assert lab.call("history", "--daily") == 1
+    err = capsys.readouterr().err
+    assert "report" in err and "request" in err
+    assert json_path.read_bytes() == b"{not-json"
+    assert len(lab.requests) == 0
+
+
+def test_history_does_not_trust_or_follow_database_report_path(lab, capsys):
+    lab.init()
+    assert lab.call("history", "--daily") == 0
+    with lab.repo.transaction() as db:
+        db.execute(
+            "UPDATE collection_runs SET report_path='../../outside/report.json'"
+            " WHERE status='reported'"
+        )
+    lab.requests.clear()
+    capsys.readouterr()
+    assert lab.call("history") == 3
+    status = json.loads(capsys.readouterr().out)
+    assert status["skipped"] == 1 and status["complete_days_14"] == 0
+    assert status["issues"][0]["code"] == "published_report_invalid"
+    assert status["issues"][0]["run_id"]
+    assert not (lab.root.parent / "outside").exists()
+    assert len(lab.requests) == 0
 
 
 def selected(capsys):

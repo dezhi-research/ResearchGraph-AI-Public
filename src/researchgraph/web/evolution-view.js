@@ -125,7 +125,7 @@ function renderEvolution(root) {
   head.append(title,tools);
   root.append(head);
   if(!result) {
-    head.append(el("p",null,"尚无可用日报。先生成日报，再来查看热点演化。"));
+    head.append(el("p",null,"暂无可分析的日常采集记录，历史补采不参与热点演化。"));
     return;
   }
   const windows=el("div","discover-periods");

@@ -14,8 +14,10 @@ from pydantic import Field
 
 from .config import LLM, Research, Settings, StrictModel, load_settings
 from .dashboard import _demo, _linked, _read
+from .history import audit_published_reports
 from .insights import attach_abstracts
 from .pipeline import Pipeline
+from .reporting import GuardBusy
 from .storage import SQLiteRepository
 
 MODELS = {
@@ -116,6 +118,10 @@ class Studio:
             batches, skipped = (
                 (_demo(), 0) if self.demo else _read(self.root / "reports", issues)
             )
+            if not self.demo:
+                skipped = audit_published_reports(
+                    self.root, batches, issues, skipped, strict=False
+                )
             if not self.demo and batches and self.library.is_file():
                 attach_abstracts(self.root, batches)
             self.known = {p["paper_id"] for b in batches for p in b["items"]}
@@ -225,7 +231,10 @@ class Studio:
         try:
             repo = SQLiteRepository(self.library)
             repo.initialize()
-            result = self.pipeline(self.root, repo, cfg).run()
+            try:
+                result = self.pipeline(self.root, repo, cfg).run()
+            except GuardBusy:
+                raise Refusal("另一个本地采集或发布正在进行，请稍候刷新。") from None
             if result.report is None:
                 raise Refusal("采集失败，未发布日报。请检查网络，刷新后再试。")
             _, report = result.report
