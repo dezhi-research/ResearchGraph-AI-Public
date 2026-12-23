@@ -904,18 +904,30 @@ def test_studio_shows_schedule_without_private_paths_and_demo_is_private(lab, ca
     assert str(lab.root) not in rendered and fake.specs[0].name not in rendered
 
 
-def test_windows_adapter_builds_native_current_user_limited_task(monkeypatch, lab):
-    lab.init()
+@pytest.fixture
+def windows_adapter(monkeypatch, tmp_path):
+    # The adapter checks the executable path before calling the injected runner.
+    root = tmp_path / "Windows"
+    executable = root / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    monkeypatch.setenv("SYSTEMROOT", str(root))
     monkeypatch.setattr(scheduling.sys, "platform", "win32")
     scripts = []
 
     def runner(args, **kwargs):
+        assert Path(args[0]) == executable
         script = base64.b64decode(args[-1]).decode("utf-16-le")
         scripts.append(script)
         output = b'{"found":false}' if "ConvertTo-Json -Compress" in script else b'{"ok":true}'
         return subprocess.CompletedProcess(args, 0, output, b"")
 
-    adapter = scheduling.WindowsTaskScheduler(runner)
+    return scheduling.WindowsTaskScheduler(runner), scripts
+
+
+def test_windows_adapter_builds_native_current_user_limited_task(lab, windows_adapter):
+    lab.init()
+    adapter, scripts = windows_adapter
     stamp = datetime(2026, 12, 22, 2, 0, tzinfo=UTC)
     adapter.install(scheduling.build_task_spec(lab.cfg, "09:00", stamp))
     install_script = next(script for script in scripts if "Register-ScheduledTask" in script)
@@ -1167,18 +1179,9 @@ def test_journals_are_isolated_under_concurrent_configs(lab):
         assert {item["id"] for item in raw["recent"]} == expected
 
 
-def test_windows_adapter_registers_disabled_without_a_second_write(monkeypatch, lab):
+def test_windows_adapter_registers_disabled_without_a_second_write(lab, windows_adapter):
     lab.init()
-    monkeypatch.setattr(scheduling.sys, "platform", "win32")
-    scripts = []
-
-    def runner(args, **kwargs):
-        script = base64.b64decode(args[-1]).decode("utf-16-le")
-        scripts.append(script)
-        output = b'{"found":false}' if "ConvertTo-Json -Compress" in script else b'{"ok":true}'
-        return subprocess.CompletedProcess(args, 0, output, b"")
-
-    adapter = scheduling.WindowsTaskScheduler(runner)
+    adapter, scripts = windows_adapter
     stamp = datetime(2026, 12, 22, 2, 0, tzinfo=UTC)
     spec = replace(scheduling.build_task_spec(lab.cfg, "09:00", stamp), enabled=False)
     adapter.install(spec)
