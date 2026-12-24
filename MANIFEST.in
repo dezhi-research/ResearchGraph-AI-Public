@@ -1,4 +1,5 @@
 include configs/default.yaml
+include src/researchgraph/public_graph.yaml src/researchgraph/public_hub.py scripts/build_public_hub.py tests/test_public_topic.py
 include scripts/*.py
 include .github/workflows/ci.yml .github/workflows/daily_update.yml
 include README.zh-CN.md CONTRIBUTING.md CHANGELOG.md

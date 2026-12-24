@@ -1,0 +1,62 @@
+research:
+  topics:
+    - name: 时序图学习
+      weight: 1.0
+      role: core
+      keywords:
+        - temporal graph learning
+        - temporal graph neural network
+        - temporal graph representation learning
+        - dynamic graph neural network
+        - dynamic graph representation learning
+        - continuous-time graph learning
+    - name: 链接预测
+      weight: 1.0
+      role: core
+      keywords:
+        - temporal link prediction
+        - dynamic link prediction
+        - inductive link prediction
+        - graph link prediction
+        - link prediction on graphs
+    - name: 图域适应
+      weight: 1.0
+      role: core
+      keywords:
+        - graph domain adaptation
+        - graph transfer learning
+        - cross-domain graph learning
+        - graph domain generalization
+        - graph distribution shift
+  categories: [cs.LG, cs.AI, cs.SI, stat.ML]
+  lookback_days: 7
+  max_results: 100
+  top_k: 12
+  min_score: 6.0
+  require_core: true
+collection:
+  page_size: 50
+  min_interval_seconds: 3
+  timeout_seconds: 30
+  max_retries: 3
+  revisit_limit: 10
+ranking:
+  title: 3
+  abstract: 1
+  phrase: 2
+  topic: 1
+  freshness: 1
+  keyword_weights: {}
+llm:
+  enabled: false
+  provider: openai
+  model: null
+  temperature: 0
+  language: zh-CN
+  base_url: https://api.openai.com/v1
+  timeout_seconds: 45
+  max_retries: 1
+  max_papers: 5
+  max_input_tokens: 4096
+  max_output_tokens: 1000
+  run_token_budget: 18000

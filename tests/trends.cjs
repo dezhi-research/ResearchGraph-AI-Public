@@ -160,7 +160,7 @@ const changedMidWindow=ctx.trendComparison([
   ...complete([edition("2026-06-09",[],{query_hash:"scope-b",suffix:"-changed"})])
 ]);
 assert.equal(changedMidWindow.scope.status,"mixed");
-assert.equal(changedMidWindow.scope.message,"窗口内日报的查询范围、来源、查询回溯长度、时间锚点或排名器不一致，无法确认统一统计口径。");
+assert.equal(changedMidWindow.scope.message,"窗口内日报的查询范围、来源、栏目口径、查询回溯长度、时间锚点或排名器不一致，无法确认统一统计口径。");
 const bothMixed=ctx.trendComparison(complete([
   edition("2026-06-03",[],{query_hash:"scope-b",suffix:"-mixed-prev"}),
   edition("2026-06-08",[],{query_hash:"scope-b",suffix:"-mixed-current"})
@@ -173,6 +173,29 @@ const ranker=ctx.trendComparison(complete([
   ?{...batch,scope:{...batch.scope,ranker_version:"keyword-v4"}}:batch));
 assert.equal(ranker.scope.status,"ranking-changed");
 assert.equal(find(ranker,"rank").ratePercent,null);
+
+const withExtension=(batch,value)=>({...batch,items:[paper("extension-term","shared-topic")],
+  scope:{...batch.scope,extension:value}});
+const extensionChanged=ctx.trendComparison(complete().map(batch=>
+  withExtension(batch,batch.time.slice(0,10)>="2026-06-08"?"graph-learning-v2":"graph-learning-v1")));
+assert.equal(extensionChanged.scope.status,"extension-changed");
+assert.match(extensionChanged.scope.message,/采集或推荐口径/);
+assert.equal(find(extensionChanged,"shared-topic").comparable,false);
+assert.equal(find(extensionChanged,"shared-topic").ratePercent,null);
+const extensionSame=ctx.trendComparison(complete().map(batch=>
+  withExtension(batch,"graph-learning-v1")));
+assert.equal(extensionSame.scope.status,"matched");
+assert.equal(extensionSame.scope.extension.status,"same");
+assert.equal(find(extensionSame,"shared-topic").comparable,true);
+const extensionMixed=ctx.trendComparison(complete().map(batch=>
+  withExtension(batch,["2026-06-08","2026-06-09"].includes(batch.time.slice(0,10))
+    ?"graph-learning-v2":"graph-learning-v1")));
+assert.equal(extensionMixed.scope.status,"mixed");
+assert.match(extensionMixed.scope.message,/栏目口径/);
+const extensionMissing=ctx.trendComparison(complete().map(batch=>
+  withExtension(batch,batch.time.slice(0,10)>="2026-06-08"?"graph-learning-v1":null)));
+assert.equal(extensionMissing.scope.status,"unknown");
+assert.equal(find(extensionMissing,"shared-topic").ratePercent,null);
 
 const unknownScope=ctx.trendComparison(complete([
   edition("2026-06-08",[paper("legacy-now","legacy")],{query_hash:null,ranker_version:null})

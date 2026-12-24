@@ -12,6 +12,14 @@ You do not need to install anything to read an already-generated demo page. A si
 
 The page uses its actual sample date, not the browser’s current date. All papers, authors and scores are fictional. Favorites and reading notes in a static page belong only to that browser and file location; if browser storage is unavailable, you can keep browsing but your changes may last only for the current visit. The static demo does not read your reports, data directory or configuration.
 
+## Public graph-learning brief
+
+The first public column is **图学习观察 (Graph Learning Watch)**. It uses only the independent `src/researchgraph/public_graph.yaml` and never reads your personal `researchgraph.yaml` or default research profile. Its three core directions are temporal graph learning, link prediction and graph domain adaptation. The default recommendation gate is 6 with at least one core topic hit. The public job keeps using a fresh temporary database, leaves model analysis off, and exports only arXiv metadata plus original-paper links. A day with no qualifying paper is reported honestly as **0 recommendations**; source items are never invented and off-topic papers are not added as filler.
+
+Maintain the column by editing only that public YAML: topics, search terms, categories, lookback window, `min_score`, `require_core` or `top_k`. The configuration is identified in `public-hub.json`, so reports collected or ranked under a different public policy do not produce a definite seven-day comparison. Older public exports without that identifier still import and are handled as their legacy scope. After a separately authorized live collection, run `python scripts/daily_report.py <new-output-directory>` and then `python scripts/build_public_hub.py --brief <public-hub.json> --out <new-empty-directory>`. The page shows the column name, arXiv data source and latest report date.
+
+The public page distinguishes “no search matches”, “candidates but no recommendation”, “inadequate coverage” and an unconfirmed coverage state; a valid zero result is never reported as a collection failure. To compare a published issue over a longer window, run `python scripts/public_window_compare.py --reference <public-hub.json> --out <new-directory>`. It keeps the reference export's `window_end`, changes only the lookback window and writes a plan without networking. Add `--allow-network` only after explicit permission for one collection run; the default configuration and routine entry point remain seven days.
+
 ## Use the local workbench
 
 After starting Studio, a first-time visitor chooses **看示例日报** or **设置我的研究方向**. The example opens in its own read-only view and does not read or write real settings, notes or collection data; a **返回首次使用** button returns to the choice. Choosing a direction starts with a few editable, cross-disciplinary English keyword examples or a fully custom direction. The ordinary form asks only for the direction, keywords and number of recommendations; categories, weights, time window, thresholds and model choices stay in advanced settings. Re-editing a saved simple profile starts from those saved values, not the example templates. Multi-topic or keyword-combination configurations go directly to the full editor so they cannot be silently collapsed. Moving a simple draft into advanced settings does not save it or rotate the session ticket, and cancelling returns to the original draft. Existing profiles, YAML files or reports go straight to the normal workbench.
@@ -27,7 +35,7 @@ Nothing is sent to arXiv until you open **采集与日报**, review the keywords
 
 ## Release notes (placeholder)
 
-There is no public hosted demo address, packaged installer or release yet, and no online account or browser-hosted service. This repository currently documents source/local use only. Future release notes will list any verified installer and public demo URL here; no placeholder link is provided.
+The public website is currently a local preview. The README will list its public URL once it is deployed.
 
 ## Developer setup: VS Code, Git, Python and installation
 

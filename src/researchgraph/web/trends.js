@@ -200,8 +200,10 @@ function trendScope(batches,current,previous) {
     });
     return {missing:values.some(v=>v===null),values:[...new Set(values.filter(Boolean))].sort(trendOrder)};
   };
-  const compare=(field,label)=>{
+  const compare=(field,label,optional=false)=>{
     const now=collect(current,field),before=collect(previous,field);
+    if(optional&&now.missing&&before.missing&&!now.values.length&&!before.values.length)
+      return {status:"not-recorded",field,label};
     if(now.missing||before.missing||!now.values.length||!before.values.length)
       return {status:"unknown",field,label};
     if(now.values.length>1||before.values.length>1) return {status:"mixed",field,label};
@@ -212,6 +214,7 @@ function trendScope(batches,current,previous) {
   };
   const query=compare("query_hash","研究范围"),source=compare("source","论文来源");
   const ranker=compare("ranker_version","排名器版本");
+  const extension=compare("extension","栏目口径",true);
   const spans=(window)=>{
     const values=window.days.flatMap(d=>d.batches).map(b=>trendQueryWindowSeconds(b.scope));
     return {missing:values.some(value=>value===null),values:[...new Set(values.filter(value=>value!==null))].sort((a,b)=>a-b)};
@@ -223,7 +226,7 @@ function trendScope(batches,current,previous) {
     else if(nowSpan.values[0]===beforeSpan.values[0]) lookback.status="same";
     else lookback.status="changed";
   }
-  const checks=[query,source,ranker,lookback];
+  const checks=[query,source,ranker,lookback,extension];
   const nowTime=trendTimeCalibration(current),beforeTime=trendTimeCalibration(previous);
   let time={status:"unknown",offsets:[]};
   if(nowTime.status!=="unknown"&&beforeTime.status!=="unknown") {
@@ -236,7 +239,7 @@ function trendScope(batches,current,previous) {
   }
   let status="matched",message="已记录的查询指纹、来源、查询窗口长度和排名器版本一致；未记录的配置见下方说明。";
   if(checks.some(check=>check.status==="mixed")||time.status==="mixed") {
-    status="mixed";message="窗口内日报的查询范围、来源、查询回溯长度、时间锚点或排名器不一致，无法确认统一统计口径。";
+    status="mixed";message="窗口内日报的查询范围、来源、栏目口径、查询回溯长度、时间锚点或排名器不一致，无法确认统一统计口径。";
   } else if(query.status==="changed"||source.status==="changed"||lookback.status==="changed") {
     status="changed";message=TREND_SCOPE_CHANGED;
   } else if(time.status==="changed") {
@@ -245,10 +248,12 @@ function trendScope(batches,current,previous) {
     status="backfill";message="两期使用了历史回补时间窗口，不等同于相对采集开始时间的正常滚动查询，不作确定环比。";
   } else if(ranker.status==="changed") {
     status="ranking-changed";message="排名器版本不同，排名规则不一致，数据不可直接比较。";
+  } else if(extension.status==="changed") {
+    status="extension-changed";message="公开栏目的采集或推荐口径已变化，数据不可直接比较。";
   } else if(checks.some(check=>check.status==="unknown")||time.status==="unknown") {
-    status="unknown";message="现有日报缺少查询范围、来源、查询回溯时间或排名器信息，或时间锚点无法确认，无法比较。";
+    status="unknown";message="现有日报缺少查询范围、来源、栏目口径、查询回溯时间或排名器信息，或时间锚点无法确认，无法比较。";
   }
-  return {status,message,query,source,ranker,lookback,time,configurationKnown:false,configurationNote:TREND_CONFIG_UNKNOWN};
+  return {status,message,query,source,ranker,extension,lookback,time,configurationKnown:false,configurationNote:TREND_CONFIG_UNKNOWN};
 }
 
 function trendPapers(window) {

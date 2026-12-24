@@ -35,5 +35,6 @@ jobs:
           path: |
             ${{ runner.temp }}/brief/report.md
             ${{ runner.temp }}/brief/report.json
+            ${{ runner.temp }}/brief/public-hub.json
           if-no-files-found: error
           retention-days: 7

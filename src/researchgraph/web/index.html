@@ -7,30 +7,54 @@
 </head><body>
 <header><div class="wrap top">
 <div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#087865"/><path d="m9 21 8-12 10 6-4 12-14-6 18-6M17 9l6 18" fill="none" stroke="#b8f1db" stroke-width="1.5"/><g fill="white"><circle cx="9" cy="21" r="3.6"/><circle cx="17" cy="9" r="3.2"/><circle cx="27" cy="15" r="3.2"/><circle cx="23" cy="27" r="3"/></g></svg>ResearchGraph<span>AI</span></div>
-<nav aria-label="视图"><button data-page="all"><i data-icon="library"></i>论文库</button><button data-page="saved"><i data-icon="bookmark"></i>我的收藏<b id="savedCount">0</b></button><button data-page="daily"><i data-icon="calendar"></i>科研日报</button><button data-page="graph"><i data-icon="graph"></i>研究图谱</button><button data-page="discover"><i data-icon="search"></i>新词发现</button></nav>
+<nav aria-label="视图"><button data-page="home" id="demoHomeNav" hidden><i data-icon="book"></i>首页</button><button data-page="all"><i data-icon="library"></i>论文库</button><button data-page="saved"><i data-icon="bookmark"></i>我的收藏<b id="savedCount">0</b></button><button data-page="daily"><i data-icon="calendar"></i>科研日报</button><button data-page="graph"><i data-icon="graph"></i>研究图谱</button><button data-page="discover"><i data-icon="search"></i>新词发现</button></nav>
 <div class="right"><small id="mode"></small><button class="square" id="theme" title="深色模式" aria-label="深色模式"><i data-icon="moon"></i></button><button class="square" aria-label="使用说明" title="使用说明" id="help"><i data-icon="help"></i></button></div>
 </div></header>
 <main class="wrap">
-<section id="demoIntro" class="panel demo-intro" hidden aria-labelledby="demoIntroTitle">
-<div class="demo-intro-copy">
-<span class="tag">虚构示例 · 不读取你的资料</span>
-<h2 id="demoIntroTitle">先看一份示例日报，再决定要不要使用 ResearchGraph AI</h2>
-<p>这里用完全虚构的论文演示：打开一份日报，读懂一篇论文为什么被推荐，再沿着关键词和研究主题探索论文之间的关联。无需安装、无需密钥；此页面只使用内置虚构数据，不会联网，也不会读取本机报告、配置或数据库。</p>
+<section id="demoIntro" class="demo-home" hidden aria-labelledby="demoIntroTitle">
+<div class="panel demo-hero">
+<span class="tag" id="hubBadge">虚构示例</span>
+<h1 id="demoIntroTitle" tabindex="-1">科研日报与热点</h1>
+<p>从一篇值得读的论文开始，查看推荐理由、近七日的关键词变化和相关研究。</p>
 <p class="demo-intro-date" id="demoIntroDate"></p>
+<div class="demo-intro-actions" aria-label="首页内容">
+<button id="demoJumpPapers" class="primary">今日精选</button>
+<button id="demoJumpTrends" class="outline">七日热点</button>
+<button id="demoJumpArchive" class="outline">历史归档</button>
+</div>
+<p class="hint" id="hubScope">示例使用内置虚构数据，无需安装，页面不会联网。收藏与笔记只保存在当前浏览器。</p>
+</div>
+<div class="demo-home-grid">
+<section class="panel demo-section" aria-labelledby="demoPapersTitle">
+<h2 id="demoPapersTitle" tabindex="-1">今日精选</h2>
+<p id="demoPaperCount"></p>
+<ul id="demoPapers" class="demo-list"></ul>
 <div class="demo-intro-actions">
-<button id="demoOpenDaily" class="primary">查看今日示例日报<i data-icon="arrow"></i></button>
+<button id="demoOpenDaily" class="primary"><span id="hubDailyLabel">查看今日示例日报</span><i data-icon="arrow"></i></button>
 <button id="demoOpenReason" class="outline">查看推荐理由</button>
-<button id="demoOpenGraph" class="outline">探索研究图谱</button>
-</div>
-<p class="hint">这里的“今日”指示例日期；示例不是实时 arXiv 数据。收藏与笔记只保存在当前浏览器（浏览器不允许本地存储时仍可浏览，但重新打开后可能不会保留）。本页面不提供采集、系统任务或模型操作。</p>
-</div>
-<div class="demo-intro-card" aria-hidden="true">
-<span>虚构示例</span>
-<strong>日报 → 推荐理由 → 研究图谱</strong>
-<small>一分钟看懂它如何帮助阅读论文</small>
 </div>
 </section>
-<div class="heading"><div><h1 id="title">论文库</h1><p id="subtitle"></p></div><div class="desk-actions"><button id="settings" class="outline" hidden><i data-icon="sliders"></i>研究设置</button>
+<section class="panel demo-section" aria-labelledby="demoTrendsTitle">
+<h2 id="demoTrendsTitle" tabindex="-1">七日热点</h2>
+<p id="hubTrendScope">按本期命中论文数排列，和前七个 UTC 日对比。只统计示例推荐库。</p>
+<p id="demoTrendCoverage"></p>
+<ul id="demoTrends" class="demo-list"></ul>
+<div class="demo-intro-actions">
+<button id="demoOpenTrends" class="primary">查看论文证据与覆盖<i data-icon="arrow"></i></button>
+<button id="demoOpenGraph" class="outline">探索研究图谱</button>
+</div>
+</section>
+</div>
+<section class="panel demo-section" aria-labelledby="demoArchiveTitle">
+<h2 id="demoArchiveTitle" tabindex="-1">历史归档</h2>
+<p id="demoArchiveCount"></p>
+<div class="demo-archive-actions">
+<label class="select"><i data-icon="calendar"></i><select id="demoArchive" aria-label="选择示例日报日期"></select></label>
+<button id="demoOpenArchive" class="outline">打开所选日报<i data-icon="arrow"></i></button>
+</div>
+</section>
+</section>
+<div id="pageHeading" class="heading"><div><h1 id="title" tabindex="-1">论文库</h1><p id="subtitle"></p></div><div class="desk-actions"><button id="settings" class="outline" hidden><i data-icon="sliders"></i>研究设置</button>
 <button id="run" class="primary" hidden><i data-icon="run"></i>采集与日报</button>
 <button class="primary" id="latest"><i data-icon="book"></i>查看最新日报<i data-icon="arrow"></i></button></div></div>
 <p id="notice" role="status" hidden></p>
@@ -95,8 +119,8 @@
 </div>
 <section id="recommendationTrends" class="panel trends" aria-labelledby="trendTitle">
 <div class="trend-heading">
-<div><span class="trend-eyebrow">个人推荐库</span><h2 id="trendTitle">推荐关键词 · 七日对比</h2></div>
-<p>只统计本机日报中已经入选推荐的论文，不代表整个学术界的研究热度。同一窗口内，同一关键词对应的同一基础论文 ID 只计一次。</p>
+<div><span class="trend-eyebrow" id="trendLibraryLabel">个人推荐库</span><h2 id="trendTitle" tabindex="-1">推荐关键词 · 七日对比</h2></div>
+<p id="trendScopeLabel">只统计本机日报中已经入选推荐的论文，不代表整个学术界的研究热度。同一窗口内，同一关键词对应的同一基础论文 ID 只计一次。</p>
 </div>
 <div id="trendMeta" class="trend-meta"></div>
 <div id="trendNotices" class="trend-notices"></div>

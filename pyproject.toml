@@ -28,7 +28,7 @@ where = ["src"]
 include = ["researchgraph*"]
 
 [tool.setuptools.package-data]
-researchgraph = ["default.yaml", "storage/migrations/*.sql", "web/*.html", "web/*.js", "web/*.css"]
+researchgraph = ["default.yaml", "public_graph.yaml", "storage/migrations/*.sql", "web/*.html", "web/*.js", "web/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

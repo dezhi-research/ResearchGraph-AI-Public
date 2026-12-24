@@ -30,7 +30,8 @@ def audit(name, data):
         or path.name in {"report.json", "report.md"}
         or (
             path.suffix.lower() in {".yaml", ".yml"}
-            and path.name not in {"default.yaml", "ci.yml", "daily_update.yml"}
+            and path.name
+            not in {"default.yaml", "public_graph.yaml", "ci.yml", "daily_update.yml"}
         )
         or SECRET.search(data)
     ):
@@ -45,6 +46,7 @@ def inspect_archives(folder):
             audit(name, z.read(name))
         for name in (
             "default.yaml",
+            "public_graph.yaml",
             "web/index.html",
             "web/app.css",
             "web/app.js",
@@ -55,6 +57,7 @@ def inspect_archives(folder):
             "web/discover.js",
             "web/discovery-view.js",
             "web/discover.css",
+            "public_hub.py",
             "web/evolution.js",
             "web/evolution-view.js",
             "web/evolution.css",
@@ -87,6 +90,9 @@ def inspect_archives(folder):
             "tests/stage131.cjs",
             "tests/test_scheduling.py",
             "tests/test_stage131.py",
+            "scripts/build_public_hub.py",
+            "scripts/public_window_compare.py",
+            "tests/test_public_topic.py",
             "web/evolution.js",
             "web/evolution-view.js",
             "web/evolution.css",

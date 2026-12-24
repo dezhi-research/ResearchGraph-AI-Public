@@ -516,6 +516,10 @@ def test_render_page_contains_guided_entry_without_changing_schedule_ui():
         "demoOpenDaily",
         "demoOpenReason",
         "demoOpenGraph",
+        "demoHomeNav",
+        "demoPapers",
+        "demoTrends",
+        "demoArchive",
     ):
         assert html.count(f'id="{identifier}"') == 1
     assert "看示例日报" in html and "设置我的研究方向" in html

@@ -382,3 +382,90 @@ Promise.resolve(submit.onclick()).then(()=>{
     console.log("Stage 13.1 advanced-draft cancel, save, final-confirmation and no-auto-retry behavior passed.");
   });
 }).catch(error=>{console.error(error);process.exit(1);});
+
+// Exercise the preview's existing paper, trend and daily actions with a demo-only fixture.
+{
+  const ids=new Map(), destinations=[], papersOpened=[], focus=[];
+  const make=(tag,cls,text)=>new MockElement(tag,cls,text);
+  const get=id=>{
+    if(!ids.has(id)) {
+      const n=make("div","",id);
+      n.hidden=true;
+      n.focus=()=>focus.push(id);
+      n.scrollIntoView=()=>{};
+      ids.set(id,n);
+    }
+    return ids.get(id);
+  };
+  const paper={title:"Demo paper",reason:"Matches the public sample topic"};
+  const reports=[
+    {time:"2026-06-12T00:00:00Z",items:[paper],candidates:2,
+      collection_status:"complete",incomplete:false},
+    {time:"2026-06-11T00:00:00Z",items:[],candidates:0,
+      collection_status:"complete",incomplete:false},
+  ];
+  const windowFor=(daysComplete)=>({days:Array.from({length:7},(_,index)=>({
+    status:index<daysComplete?"complete":"missing",
+  }))});
+  const state=vm.createContext({
+    demoHome:false,batches:reports,data:{issues:[]},$ : get,el:make,
+    document:{querySelector:get},Option:MockOption,
+    button:(label,cls,action)=>Object.assign(make("button",cls,label),{onclick:action}),
+    switchPage:page=>destinations.push(page),detail:item=>papersOpened.push(item),
+    trendComparison:()=>({
+      asOf:"2026-06-12",current:windowFor(6),previous:windowFor(7),
+      terms:[{key:"graph encoders",current:{count:3},previous:{count:1},comparable:false,delta:null}],
+    }),
+    trendCountText:value=>value+" 篇",
+    trendSigned:()=>{throw Error("An incomplete window cannot claim a change");},
+  });
+  vm.runInContext(demoIntro,state);
+  vm.runInContext("setupDemoIntro()",state);
+  assert.equal(get("demoHomeNav").hidden,true);
+  assert.equal(get("demoPapers").children.length,0);
+  state.demoHome=true;
+  vm.runInContext("setupDemoIntro()",state);
+  assert.equal(get("demoHomeNav").hidden,false);
+  assert.match(get("demoIntroDate").textContent,/2026-06-12 UTC/);
+  assert.equal(get("demoPapers").children.length,1);
+  get("demoPapers").children[0].children[0].onclick();
+  assert.deepEqual(papersOpened,[paper]);
+  assert.match(get("demoTrendCoverage").textContent,/6\/7 天.*7\/7 天/);
+  assert.match(get("demoTrends").children[0].children[2].textContent,/暂不判断变化/);
+  get("demoJumpTrends").onclick();
+  assert.equal(focus.at(-1),"demoTrendsTitle");
+  get("demoOpenTrends").onclick();
+  assert.equal(destinations.at(-1),"graph");
+  assert.equal(focus.at(-1),"trendTitle");
+  assert.deepEqual(get("demoArchive").children.map(o=>o.value),["0","1"]);
+  get("demoArchive").value="1";
+  get("demoOpenArchive").onclick();
+  assert.equal(get("edition").selectedIndex,1);
+  assert.equal(destinations.at(-1),"daily");
+  get("demoOpenDaily").onclick();
+  assert.equal(get("edition").selectedIndex,0);
+  state.data.publicHub=true;
+  state.data.publicColumn={name:"图学习观察",source:"arXiv"};
+  state.demoHome=true;
+  vm.runInContext("setupDemoIntro()",state);
+  assert.equal(get("hubBadge").textContent,"图学习观察");
+  assert.match(get("hubScope").textContent,/数据来源：arXiv/);
+  assert.match(get("hubScope").textContent,/公开采集、筛选后的推荐记录/);
+  assert.match(get("demoIntroDate").textContent,/最新日报日期：2026-06-12 UTC/);
+  assert.match(get("hubScope").textContent,/当前浏览器/);
+  assert.match(get("demoTrendCoverage").textContent,/6\/7 天.*7\/7 天/);
+  assert.match(get("demoArchiveCount").textContent,/共 2 份公开日报/);
+  assert.equal(get("hubDailyLabel").textContent,"查看最新公开日报");
+  assert.equal(get("demoPaperCount").textContent,"本期推荐 1 篇。");
+  for(const [batch,label] of [
+    [{items:[],candidates:0,collection_status:"complete",incomplete:false},"检索无匹配"],
+    [{items:[],candidates:3,collection_status:"complete",incomplete:false},"有候选但无推荐"],
+    [{items:[],candidates:0,collection_status:"incomplete",incomplete:true},"数据覆盖不足"],
+    [{items:[],candidates:0,collection_status:"unknown",incomplete:false},"覆盖状态未确认"],
+  ]) {
+    const outcome=vm.runInContext("publicOutcome("+JSON.stringify(batch)+")",state);
+    assert.equal(outcome.label,label);
+    assert.ok(outcome.text.includes(label));
+  }
+  console.log("Offline hub landing, evidence, and dated archive passed.");
+}

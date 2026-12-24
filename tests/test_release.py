@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 from researchgraph.collectors import ArxivCollector
+from researchgraph.dashboard import build_static_demo
+from researchgraph.public_hub import build_public_hub
 from scripts import daily_report, verify_arxiv, verify_install
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,12 +84,41 @@ def test_daily_artifacts_only(tmp_path, monkeypatch, status):
         assert code == 1 and not output.exists()
         return
     assert code == 0
-    assert {p.name for p in output.iterdir()} == {"report.md", "report.json"}
+    assert {p.name for p in output.iterdir()} == {"report.md", "report.json", "public-hub.json"}
     data = json.loads((output / "report.json").read_bytes())
     md = (output / "report.md").read_text(encoding="utf8")
     assert daily_report.NOTICE in md and daily_report.NOTICE in data["warnings"]
     assert data["items"][0]["analysis_state"] == "disabled"
     assert "private-test-value" not in md + str(data)
+
+    public_file = output / "public-hub.json"
+    public = json.loads(public_file.read_bytes())
+    public["report"]["warnings"] = ["PRIVATE-WARNING"]
+    public["report"]["query"]["debug"] = "PRIVATE-QUERY"
+    public["report"]["items"][0].update(
+        abstract="PRIVATE-ABSTRACT",
+        relevance="PRIVATE-NOTE",
+        paper_url="https://invalid.example/PRIVATE-URL",
+    )
+    public_file.write_text(json.dumps(public), encoding="utf-8")
+    site = build_public_hub([public_file, public_file], tmp_path / "site")
+    html = site.read_text(encoding="utf-8")
+    assert '"publicHub":true' in html
+    assert "Fictional temporal link prediction" in html
+    assert "https://arxiv.org/abs/9912.00001v1" in html
+    assert "PRIVATE-" not in html and "private-test-value" not in html
+    assert str(output) not in html and calls == ["export.arxiv.org"]
+    assert html == build_public_hub([public_file], site.parent).read_text(encoding="utf-8")
+    demo = build_static_demo(tmp_path / "demo")
+    with pytest.raises(FileExistsError):
+        build_public_hub([public_file], demo.parent)
+    with pytest.raises(ValueError, match="public-hub.json"):
+        build_public_hub([output / "report.json"], tmp_path / "rejected")
+    public["report"]["items"][0]["analysis"] = {"arbitrary": "PRIVATE-MODEL"}
+    public_file.write_text(json.dumps(public), encoding="utf-8")
+    with pytest.raises(ValueError, match="disabled analysis"):
+        build_public_hub([public_file], tmp_path / "rejected")
+    assert not (tmp_path / "rejected").exists()
 
 
 @pytest.mark.parametrize(
@@ -149,4 +180,5 @@ def test_workflows_are_read_only_and_scoped():
     assert job["steps"][-1]["with"]["path"].splitlines() == [
         "${{ runner.temp }}/brief/report.md",
         "${{ runner.temp }}/brief/report.json",
+        "${{ runner.temp }}/brief/public-hub.json",
     ]

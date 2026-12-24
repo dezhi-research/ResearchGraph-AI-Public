@@ -28,6 +28,7 @@ from .keywords import normalize
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 _LEGACY_SNAPSHOT = object()
+PUBLIC_CONFIG_RESOURCE = "public_graph.yaml"
 
 
 def _key(text: str, info: ValidationInfo) -> str:
@@ -219,9 +220,7 @@ class _Loader(yaml.SafeLoader):
 _Loader.add_constructor("tag:yaml.org,2002:timestamp", _Loader.construct_scalar)
 
 
-def load_settings(path: Path | None = None) -> Settings:
-    """Load a file or the bundled defaults, never echoing raw input on errors."""
-    source = path if path is not None else files("researchgraph").joinpath("default.yaml")
+def _load_settings(source) -> Settings:
     try:
         raw = yaml.load(source.read_text(encoding="utf-8"), Loader=_Loader)
         return Settings.model_validate(raw)
@@ -234,3 +233,14 @@ def load_settings(path: Path | None = None) -> Settings:
         raise ValueError(f"{source}: invalid UTF-8 YAML") from None
     except ValidationError as exc:
         raise ValueError(f"{source}: {exc}") from None
+
+
+def load_settings(path: Path | None = None) -> Settings:
+    """Load a file or the bundled personal defaults, never echoing raw input."""
+    source = path if path is not None else files("researchgraph").joinpath("default.yaml")
+    return _load_settings(source)
+
+
+def load_public_settings() -> Settings:
+    """Load the packaged, model-free public column configuration."""
+    return _load_settings(files("researchgraph").joinpath(PUBLIC_CONFIG_RESOURCE))

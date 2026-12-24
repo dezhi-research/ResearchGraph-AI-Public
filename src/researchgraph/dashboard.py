@@ -435,6 +435,11 @@ def render_static_demo() -> str:
 
 def build_static_demo(out: Path) -> Path:
     """Create or rebuild a self-contained demo/index.html without touching local data."""
+    return write_standalone_page(out, render_static_demo(), _STATIC_DEMO_MARK)
+
+
+def write_standalone_page(out: Path, html: str, marker: str) -> Path:
+    """Write a designated static page without replacing unrelated files."""
     out = out.expanduser().absolute()
     if out.exists() or out.is_symlink():
         if out.is_symlink() or not out.is_dir():
@@ -450,9 +455,10 @@ def build_static_demo(out: Path) -> Path:
         if target.is_symlink() or not target.is_file():
             raise FileExistsError("Unrelated demo output")
         with target.open("rb") as current:
-            if current.read(len(_STATIC_DEMO_MARK.encode())) != _STATIC_DEMO_MARK.encode():
-                raise FileExistsError("Unrelated file at demo output path")
-    content = render_static_demo().encode("utf-8")
+            encoded_marker = marker.encode("utf-8")
+            if current.read(len(encoded_marker)) != encoded_marker:
+                raise FileExistsError("Unrelated static site output")
+    content = html.encode("utf-8")
     with NamedTemporaryFile(dir=out, delete=False) as temp:
         temporary = Path(temp.name)
         try:

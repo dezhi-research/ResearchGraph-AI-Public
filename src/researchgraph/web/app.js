@@ -52,6 +52,7 @@ function notice(msg) {
   $("notice").textContent += msg+" ";
 }
 const {batches, demo} = data;
+const publicHub=!live&&data.publicHub===true;
 const observations=batches.filter(b=>!b.archive_day&&b.report_integrity!=="invalid"&&
   !b.ambiguous_intent&&!b.coverage_superseded);
 const library = new Map();
@@ -77,7 +78,7 @@ try {
 } catch {storageError();}
 if (data.skipped) notice("已跳过 "+data.skipped+" 份无效或无法读取的日报。");
 if (batches.some(b=>b.incomplete)) notice("部分日报不完整，请在科研日报中查看具体提示。");
-$("mode").textContent = demo ? "虚构演示" : live ? "本地工作台" : "本地快照";
+$("mode").textContent = demo ? "虚构演示" : live ? "本地工作台" : publicHub ? "公开日报" : "本地快照";
 $("mode").classList.toggle("demo",demo);
 $("total").textContent = papers.length;
 $("subjects").textContent = topics.length;
@@ -174,7 +175,8 @@ function showHistory() {
 showHistory();
 trend();
 evolutionOpen=!live&&seed.view==="evolution";
-let page=evolutionOpen?"discover":!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
+const demoHome=!live&&(Boolean(seed.demoIntro)||publicHub)&&batches.length>0;
+let page=demoHome?"home":evolutionOpen?"discover":!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
 const size=10;
 function modal(title,...children) {
   $("dialogTitle").textContent = title;
@@ -199,18 +201,19 @@ $("help").onclick=()=>modal("使用说明",
 function detail(p) {
   const nodes=[el("h2",null,p.title),el("p",null,p.authors.join(", ")),
     el("p",null,p.paper_id+(p.version_no?" v"+p.version_no:"")+" · "+p.day+" 收录"),
-    el("h3",null,"推荐得分  "+p.score.toFixed(4)),el("p",null,p.reason),
-    el("h3",null,"主题关联"), el("p",null,p.relevance)];
-  nodes.splice(3,0,readingEditor(p),...analysisNodes(p));
+    el("h3",null,"入选理由"),
+    el("p",null,"推荐得分  "+p.score.toFixed(4)),el("p",null,p.reason)];
   const explore=button("在图谱中查看最新收录版本","outline open-graph",()=>refocusGraph(p.paper_id));
   explore.prepend(icon("graph"));
-  nodes.push(explore);
-  if (p.questions.length) nodes.push(el("h3",null,"阅读问题"),...p.questions.map(q=>el("p",null,q)));
   if (p.url) {
     const a=el("a",null,"在 arXiv 阅读原文 ↗");
     a.href=p.url; a.target="_blank"; a.rel="noreferrer noopener";
     nodes.push(a);
   }
+  nodes.push(explore);
+  if (p.relevance) nodes.push(el("h3",null,"主题关联"), el("p",null,p.relevance));
+  nodes.push(readingEditor(p),...analysisNodes(p));
+  if (p.questions.length) nodes.push(el("h3",null,"阅读问题"),...p.questions.map(q=>el("p",null,q)));
   modal("论文详情",...nodes);
 }
 async function save(p,b) {
@@ -269,6 +272,10 @@ function daily() {
   head.append(el("h2",null,batch.time.slice(0,10)+" · 科研日报"),
     el("p",null,"候选 "+batch.candidates+" 篇  ·  推荐 "+batch.items.length+" 篇  ·  "+(batch.incomplete?"结果不完整":"结果完整")),
     el("p",null,"批次 "+batch.id));
+  if(publicHub) {
+    const outcome=publicOutcome(batch);
+    head.append(el("p",outcome.type==="selected"?"hint":"warning",outcome.text));
+  }
   if(batch.archive_day) head.append(el("p",null,"历史补采 · UTC 投稿日 "+batch.archive_day+"，不计入日常趋势。"));
   for(const w of batch.warnings) head.append(el("div","warning",w));
   $("brief").replaceChildren(head,...batch.items.map(row));
@@ -281,9 +288,11 @@ function clearFilters() {
 }
 function render() {
   updateCount();
-  const titles={all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱",discover:"新词发现"};
+  const titles={home:"科研日报与热点",all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱",discover:"新词发现"};
   $("title").textContent=titles[page];
-  document.title=titles[page]+" · ResearchGraph AI";
+  document.title=(page==="home"&&demo?"虚构示例 · ":"")+titles[page]+" · ResearchGraph AI";
+  $("demoIntro").hidden=page!=="home";
+  $("pageHeading").hidden=page==="home";
   for(const b of document.querySelectorAll("[data-page]")) {
     if (b.dataset.page===page) b.setAttribute("aria-current","page");
     else b.removeAttribute("aria-current");
@@ -294,14 +303,14 @@ function render() {
   $("overview").hidden=page!=="all" || !batches.length;
   $("discover").hidden=page!=="discover";
   $("graph").hidden=page!=="graph";
-  $("library").hidden=welcome||page==="discover"||page==="daily"||page==="graph";
+  $("library").hidden=welcome||(page!=="all"&&page!=="saved");
   $("daily").hidden=page!=="daily";
   $("latest").hidden=live||page==="daily"||!batches.length;
   $("subtitle").textContent=page==="daily"?"按批次查看推荐清单，时间以 UTC 为准。":
     page==="saved"?(live?"收藏保存在本地工作台中。":"收藏保存在这个浏览器中。"):
     batches.length?"最近收录于 "+batches[0].time.slice(0,10)+"  ·  相同论文仅展示最近一次推荐":
     "当前目录暂无日报。";
-  if(welcome) return;
+  if(welcome||page==="home") return;
   if(page==="daily") return daily();
   if(page==="discover") {
     $("subtitle").textContent="跟踪推荐库中的研究方向，发现新词并核对相关论文。";
@@ -349,7 +358,10 @@ function switchPage(view) {
   page=view;
   clearFilters();
 }
-for (const b of document.querySelectorAll("[data-page]")) b.onclick=()=>switchPage(b.dataset.page);
+for (const b of document.querySelectorAll("[data-page]")) b.onclick=()=>{
+  switchPage(b.dataset.page);
+  if(b.dataset.page==="home") focusDemoHeading("demoIntroTitle");
+};
 $("latest").onclick=()=>{$("edition").selectedIndex=0;switchPage("daily");};
 $("edition").onchange=daily;
 $("clear").onclick=clearFilters;
