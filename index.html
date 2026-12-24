@@ -1,0 +1,3551 @@
+<!doctype html><!-- ResearchGraph local dashboard v1 -->
+<!-- ResearchGraph public research hub v1 -->
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-jfejgPYt3w3E8gRqCMgGTXmYIGHGGiZcvAhPeBjHdNs='; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>论文库 · ResearchGraph AI</title>
+<style>* { box-sizing: border-box; }
+.history-status { padding:18px 22px; margin:0 0 22px; overflow-wrap:anywhere; }
+.history-status .spread { gap:6px; flex-wrap:wrap; }
+.history-status span,.history-status p { color:var(--muted); font-size:13px; }
+.history-meters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:12px 28px; margin:12px 0; }
+.history-meters progress { display:block; width:100%; height:10px; margin-top:5px; accent-color:var(--green); }
+.history-status summary { cursor:pointer; color:var(--green); font-size:14px; font-weight:600; }
+.history-status details { margin-bottom:0; }
+.history-status button { margin:4px 8px 4px 0; text-align:left; }
+.history-status .schedule-status { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+.schedule-status ul { margin:2px 0 10px; padding-left:20px; color:var(--muted); font-size:13px; }
+.schedule-status pre { margin:8px 0 10px; padding:10px 12px; border-radius:8px; background:var(--light);
+  color:var(--ink); font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+:root { --green: #067764; --ink: #162d30; --muted: #617278; --line: #dfe6e5; --light: #e5f5ef; font: 15px/1.55 "Segoe UI","Microsoft YaHei UI","PingFang SC",Arial,sans-serif; color: var(--ink); background: #f6f8f8; }
+body,h1,h2,h3,p { margin: 0; }
+button,select,input { color: inherit; font: inherit; }
+button,select { cursor: pointer; }
+button { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+a,button:hover { color: var(--green); }
+:focus-visible { outline: 3px solid #4eae99; outline-offset: 3px; }
+[hidden] { display: none!important; }
+i { display: inline-flex; flex-shrink: 0; }
+svg { display: block; }
+.wrap { width: min(1140px,92%); margin: auto; }
+header { background: white; border-bottom: 1px solid var(--line); }
+.top,.spread,.heading,footer,.right,.brand,nav,.toolbar,.metrics,.metrics span,.select,.search,.row,.meta,#pages,.tags { display: flex; align-items: center; }
+.top,.spread,.heading,footer { justify-content: space-between; }
+.top { min-height: 74px; gap: 20px; }
+.brand { font-weight: 715; font-size: 21px; letter-spacing: -.8px; }
+.brand svg { margin-right: 11px; }
+.brand span { color: var(--green); margin-left: 4px; }
+nav { align-self: stretch; gap: 30px; }
+nav button { position: relative; color: var(--muted); font-weight: 550; font-size: 15px; height: 100%; }
+nav button[aria-current] { color: var(--green); font-weight: 700; }
+nav button[aria-current]:after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--green); border-radius: 4px 4px 0 0; }
+nav b { font-size: 12px; padding: 0 6px; border-radius: 5px; background: #eff3f2; }
+.right { gap: 18px; }
+#mode { font-size: 13px; display: flex; align-items: center; gap: 7px; color: #49605f; }
+#mode:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #15a484; box-shadow: 0 0 0 4px #e6f8f1; }
+#mode.demo:before { background: #d69132; box-shadow: 0 0 0 4px #fff3db; }
+.square { height: 36px; width: 36px; border-radius: 8px; flex-shrink: 0; color: #607375; }
+.square:hover { background: var(--light); color: var(--green); }
+.heading { margin: 35px 0 24px; gap: 12px; }
+h1 { font-size: 31px; line-height: 1.4; letter-spacing: -1px; }
+.heading p,#range,footer,.meta,#pages,.empty { color: var(--muted); }
+.heading p { font-size: 14px; margin-top: 6px; }
+.primary { background: var(--green); color: white; font-size: 14px; font-weight: 550; padding: 12px 17px; border-radius: 9px; white-space: nowrap; box-shadow: 0 2px 3px #00463811; }
+.primary:hover { background: #085e52; color: white; }
+.panel,.select,.search { border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 2px 4px #163f4103; }
+#overview { display: grid; grid-template-columns: 1fr 1.03fr; align-items: center; padding: 23px 32px; gap: 24px; }
+.metrics { justify-content: space-around; gap: 15px; }
+.metrics span { color: #526a6b; font-size: 14px; gap: 7px; }
+.metrics i { color: #168677; }
+.metrics strong { display: inline-block; font-size: 37px; line-height: 1.25; letter-spacing: -1px; margin: 9px 6px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.metrics small { color: var(--muted); }
+.trend { padding-left: 34px; border-left: 1px solid var(--line); min-width: 0; }
+.trend strong { font-size: 14px; }
+#range { font-size: 12px; }
+#chart svg { width: 100%; height: 78px; overflow: visible; }
+#chart .labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; padding: 0 1px; }
+.toolbar { gap: 12px; margin: 27px 0 22px; }
+.search,.select { gap: 9px; height: 45px; padding: 0 14px; border-radius: 9px; font-size: 14px; min-width: 0; }
+.search { flex: 1; color: #60787b; }
+.search:focus-within,.select:focus-within { border-color: #49a691; box-shadow: 0 0 0 3px #00826812; }
+input,select { border: 0; outline: none!important; background: transparent; color: var(--ink); min-width: 0; }
+input { width: 100%; }
+select { padding-right: 5px; max-width: 220px; height: 100%; }
+.select i { color: #647777; }
+.result { margin-bottom: 12px; }
+h2 { font-size: 17px; font-weight: 650; }
+#clear,#pages button,.empty button { color: var(--green); font-weight: 600; font-size: 14px; }
+.row { gap: 19px; padding: 23px 25px; }
+.row+.row { border-top: 1px solid #e8edeb; }
+.row:hover { background: #fafefc; }
+.tile { width: 53px; height: 60px; display: grid; place-items: center; border-radius: 11px; flex-shrink: 0; background: #e1f4ed; color: #0b8271; }
+.tone1 { color: #506bc5; background: #eaf0ff; }
+.tone2 { color: #8661b8; background: #f2ecfc; }
+.tone3 { color: #bd7437; background: #fff0df; }
+.info { flex: 1; min-width: 0; }
+.paper { display: block; text-align: left; font-weight: 640; font-size: 18px; line-height: 1.4; letter-spacing: -.27px; overflow-wrap: anywhere; }
+.meta { font-size: 13px; margin: 4px 0 9px; gap: 9px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.meta span+span:before { content: "·"; padding-right: 9px; }
+.tags { gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 12px; color: #236d61; background: #ebf6f2; padding: 3px 9px; border-radius: 5px; overflow-wrap: anywhere; }
+.score { text-align: right; min-width: 68px; color: var(--green); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.score small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.save { margin-left: 12px; }
+.save[aria-pressed=true] { color: var(--green); background: var(--light); }
+.save[aria-pressed=true] svg { fill: currentColor; }
+#pages { justify-content: center; gap: 25px; font-size: 13px; margin-top: 20px; }
+button:disabled { opacity: .42; cursor: default; }
+.empty { padding: 58px 18px; text-align: center; }
+.empty button { margin-top: 14px; }
+footer { padding: 32px 0; font-size: 12px; }
+.dialog-head { padding: 18px 25px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: white; }
+dialog { width: min(600px,94%); max-height: 86vh; color: inherit; padding: 0; border: none; border-radius: 16px; box-shadow: 0 25px 85px #041b2f33; }
+dialog::backdrop { background: #11272855; backdrop-filter: blur(3px); }
+#details,.briefHead { padding: 25px; overflow-wrap: anywhere; }
+#details h2,.briefHead h2 { font-size: 22px; margin-bottom: 12px; }
+h3 { font-size: 15px; margin: 20px 0 5px; }
+#details p,.briefHead p { line-height: 1.85; color: #455f62; }
+#details a,#details code { display: block; margin-top: 16px; }
+#details code { padding: 13px; background: #f1f6f5; border-radius: 8px; }
+#edition { max-width: 100%; width: 100%; }
+#brief { margin-top: 18px; }
+#notice,.warning { padding: 12px 16px; background: #fff6e5; border-radius: 9px; color: #92521f; font-size: 14px; margin-bottom: 16px; }
+.warning { margin: 10px 0 0; }
+@media(max-width:900px){
+.top { flex-wrap: wrap; padding-top: 15px; gap: 9px; }
+nav { order: 3; width: 100%; height: 48px; justify-content: center; }
+#overview { grid-template-columns: 1fr; gap: 18px; }
+.trend { border-left: none; border-top: 1px solid var(--line); padding: 15px 0 0; }
+.heading { margin: 24px 0 18px; }
+.select select { max-width: 150px; }
+.row { padding: 20px 17px; gap: 13px; }
+}
+@media(max-width:650px){
+.wrap { width: 92%; }
+.brand { font-size: 17px; }
+.brand svg { width: 30px; margin-right: 6px; }
+.right { gap: 5px; }
+#mode { font-size: 11px; }
+nav { justify-content: space-between; gap: 6px; }
+nav button { font-size: 13px; gap: 4px; }
+nav i { display: none; }
+.heading { flex-wrap: wrap; }
+h1 { font-size: 26px; }
+.heading p { font-size: 12px; }
+.primary { padding: 9px 11px; font-size: 13px; }
+.primary i:first-child { display: none; }
+#overview { padding: 17px 13px; }
+.metrics span { font-size: 12px; gap: 4px; }
+.metrics strong { font-size: 29px; }
+.metrics i { display: none; }
+.toolbar { flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.search { flex-basis: 100%; }
+.select { flex: 1; padding: 0 10px; gap: 5px; }
+.select select { width: 100%; max-width: none; }
+.tile { display: none; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 10px 5px; align-items: start; }
+.info { grid-row: 1/3; }
+.paper { font-size: 16px; }
+.score { font-size: 18px; min-width: 48px; }
+.save { margin: 0; justify-self: end; }
+.meta { font-size: 12px; gap: 3px; }
+.meta span+span:before { padding-right: 3px; }
+.meta span:first-child { width: 100%; }
+.meta span:nth-child(2):before { display: none; }
+footer { font-size: 11px; }
+.dialog-head,#details,.briefHead { padding: 16px; }
+.tag { font-size: 11px; }
+}
+
+.actions { display:flex; align-items:center; gap:16px; }
+#export,.recenter { color:var(--green); font-size:13px; font-weight:600; padding:7px 11px; border:1px solid #b8d7ce; border-radius:8px; background:#fff; }
+#export:hover,.recenter:hover { background:var(--light); }
+.tag.ai { background:#f1edff; color:#664aaa; }
+.tag.local { background:#eef2f7; color:#526579; }
+#details .hint { font-size:13px; color:var(--muted); margin-top:12px; }
+details { margin:14px 0; }
+summary { cursor:pointer; color:var(--green); font-weight:600; font-size:14px; }
+.abstract { border-block:1px solid var(--line); padding:15px 0; }
+.abstract p { margin-top:10px; }
+.claim { background:#f5f9f8; border-radius:10px; margin-top:12px; padding:15px; }
+.claim b { font-size:13px; color:var(--green); }
+.claim details { margin:8px 0 0; }
+blockquote { margin:9px 0 0; padding:0 0 0 12px; color:#475d63; border-left:3px solid #8bcdbb; font-size:14px; }
+.neighbor { display:grid; align-items:center; grid-template-columns:auto 1fr auto; gap:14px; padding:18px 0; }
+.neighbor+.neighbor { border-top:1px solid var(--line); }
+.neighbor>b { font-size:14px; color:var(--green); }
+.neighbor .paper { font-size:15px; }
+@media(max-width:980px) {
+  nav { gap:16px; }
+}
+@media(max-width:650px) {
+  nav { gap:3px; }
+  nav button { font-size:12px; white-space:nowrap; }
+  .neighbor { gap:7px; }
+  .recenter { padding:6px 4px; font-size:11px; }
+  .actions { gap:7px; }
+  #export { padding:6px; font-size:12px; }
+  #clear { font-size:12px; }
+  .result h2 { font-size:14px; }
+}
+
+.desk-actions,.opt-in,.profile-preview,#workspace,.sheet-foot { display:flex; align-items:center; gap:12px; }
+.desk-actions { flex-wrap:wrap; }
+.right { gap:9px; }
+.outline { padding:10px 14px; border-radius:9px; border:1px solid var(--line); background:white; font-size:14px; font-weight:550; }
+.outline:hover { border-color:var(--green); }
+#workspace { background:#e9f4f0; color:#236356; padding:13px 18px; border-radius:11px; margin-bottom:19px; justify-content:space-between; font-size:13px; flex-wrap:wrap; }
+.profile-preview { min-width:0; flex:1; }
+.profile-preview span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.feedback { flex-basis:100%; font-size:13px; font-weight:500; }
+.reading-box { border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:17px; background:#f7faf9; }
+.reading-box small,.settings-sheet small,.hint { font-size:13px; color:var(--muted); }
+.reading-box select,.settings-sheet select,.settings-sheet input,textarea { padding:8px 10px; border:1px solid #cfdedb; border-radius:8px; background:white; color:var(--ink); font:inherit; font-size:14px; }
+.reading-box .outline { padding:7px 13px; color:var(--green); }
+textarea { width:100%; resize:vertical; display:block; min-height:88px; line-height:1.6; margin:9px 0; }
+textarea:focus,.settings-sheet :is(input,select):focus,.reading-box select:focus { border-color:var(--green); outline:2px solid #80c5ae44!important; outline-offset:2px; }
+.form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.topic-edit .form-grid { grid-template-columns:2fr 1fr 1fr; }
+.field { display:grid; gap:6px; font-size:13px; margin:7px 0; min-width:0; }
+.field input,.field select { width:100%; min-width:0; max-width:none; height:39px; }
+.topic-edit { background:#f6f9f8; border:1px solid var(--line); padding:11px 14px; border-radius:11px; margin:12px 0; }
+.remove { color:#9e5346; font-size:13px; }
+.model-grid { grid-template-columns:2fr 1fr; }
+.sheet-foot { position:sticky; bottom:0; background:white; border-top:1px solid var(--line); padding:14px 0; margin-top:14px; justify-content:flex-end; }
+#details .form-status { color:#b45736; font-size:13px; }
+#details .settings-sheet .hint { margin-top:0; }
+.opt-in { border-top:1px solid var(--line); padding-top:17px; margin-top:18px; }
+.opt-in input { width:18px; height:18px; accent-color:var(--green); }
+.query-summary { max-height:130px; overflow:auto; background:#f5f8f8; padding:12px; margin:14px 0; border-radius:8px; font-size:13px; }
+.run-options .primary { margin-top:20px; width:100%; white-space:normal; }
+#details .run-options .feedback { margin-top:11px; color:var(--green); }
+.active-status { background:#fff2d9; color:#92610f; }
+.notes-tag { color:#7655aa; background:#f5ecff; }
+#details { padding-bottom:18px; }
+:root.dark { color-scheme:dark; --green:#70e3c5; --ink:#e1eeec; --muted:#a8bcbd; --line:#33494c; --light:#1a4844; background:#0f1c20; }
+.dark :is(header,.panel,.select,.search,.outline,.sheet-foot,dialog,.dialog-head,.reading-box select,.settings-sheet input,.settings-sheet select,textarea,#export,.recenter) { background:#17292e; color:var(--ink); }
+.dark .primary { background:#127463; color:#fff; }
+.dark :is(.reading-box,.topic-edit,.query-summary,.claim,.row:hover,nav b,.tag.local) { background:#20383c; color:#d1e4e2; }
+.dark :is(.tag,.tag.ai,.tag.notes-tag,#workspace,.tile) { background:#214641; color:#a4e6d6; }
+.dark :is(#mode,.metrics span,.square,.select i,.term,#details p,.briefHead p) { color:#bad2d1; }
+.dark :is(.remove,#details .form-status) { color:#ffb7a6; }
+.dark :is(.row+.row,.neighbor+.neighbor,textarea,.field input,.field select,.reading-box select) { border-color:var(--line); }
+.dark #chart text { fill:#9be5cf; }
+.dark #chart path[stroke="#e1e9e7"] { stroke:#395356; }
+.dark .primary:hover { background:#18816e; }
+.dark .warning,.dark #notice { color:#f7d195; background:#453828; }
+@media(max-width:1040px) {
+  .top { flex-wrap:wrap; padding-top:14px; gap:8px; }
+  nav { order:3; height:47px; width:100%; justify-content:center; }
+  .toolbar { flex-wrap:wrap; }
+  .search { flex-basis:100%; }
+  .toolbar .select { flex:1; }
+  .toolbar select { max-width:none; width:100%; }
+}
+@media(max-width:650px) {
+  .right { gap:2px; }
+  nav { justify-content:space-between; }
+  .heading { align-items:flex-start; }
+  .desk-actions { gap:8px; }
+  #workspace { display:block; padding:12px; }
+  #workspace>* { margin:4px 0; }
+  .toolbar .select { padding:0 6px; font-size:12px; }
+  .toolbar i { display:none; }
+  .form-grid,.topic-edit .form-grid { grid-template-columns:1fr 1fr; gap:3px 8px; }
+  .topic-edit .field:first-child,.model-grid .field:first-child { grid-column:1/-1; }
+  .right .square { width:28px; }
+  .settings-sheet input,.settings-sheet select { padding:7px; }
+  .reading-box .spread { flex-wrap:wrap; gap:6px; }
+}
+@media(max-width:380px){#mode{font-size:10px}.brand{font-size:15px}.top{gap:3px}#mode:before{display:none}}
+
+#welcome { display:grid; grid-template-columns:1.3fr 1fr; align-items:center; gap:22px; padding:42px 6%; }
+.welcome-copy h2 { font-size:26px; margin:12px 0; }
+.welcome-copy p { color:var(--muted); line-height:1.9; margin-bottom:22px; }
+.welcome-art { max-width:340px; margin:auto; width:100%; }
+@media(max-width:720px){ #welcome { grid-template-columns:1fr; padding:25px; } .welcome-art { max-width:210px; } }
+
+#demoIntro { margin: 24px 0; display: grid; gap: 16px; }
+.demo-hero,.demo-section { padding: 24px 28px; min-width: 0; }
+.demo-hero { background: linear-gradient(120deg,#f3fbf7,#edf6fb); }
+.demo-hero h1 { margin: 9px 0 4px; line-height: 1.3; }
+.demo-home h2 { margin: 0 0 5px; font-size: 20px; }
+.demo-home p,.demo-home small { color: var(--muted); line-height: 1.6; }
+.demo-home .demo-intro-date { color: var(--green); font-weight: 650; margin: 10px 0; }
+.demo-home :is(h1,h2) { scroll-margin-top: 110px; }
+.demo-intro-actions,.demo-archive-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.demo-intro-actions :is(.primary,.outline) { white-space: normal; }
+.demo-home-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 16px; }
+.demo-list { margin: 10px 0 14px; padding: 0; list-style: none; }
+.demo-item { border-top: 1px solid var(--line); padding: 9px 0; overflow-wrap: anywhere; }
+.demo-item .paper { font-size: 14px; }
+.demo-item p { margin: 3px 0; font-size: 13px; }
+.demo-item small { font-size: 12px; }
+.demo-archive-actions .select { max-width: 100%; }
+.welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.welcome-copy .hint { margin-top: 14px; margin-bottom: 0; }
+.onboarding-sheet { display: grid; gap: 9px; }
+.onboarding-sheet h2 { margin-bottom: 3px; }
+.onboarding-sheet .hint { margin: 0; }
+.direction-examples { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 8px 0; }
+.direction-choice { text-align: left; display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 11px; padding: 12px; background: #f7faf9; }
+.direction-choice[aria-pressed="true"] { border-color: var(--green); box-shadow: 0 0 0 2px #07867425; }
+.direction-choice strong { font-size: 14px; }
+.direction-choice small { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.onboarding-sheet textarea { min-height: 100px; }
+.sample-view { padding: 24px 28px; margin: 10px 0 24px; }
+.sample-view .sample-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.sample-view h2 { margin: 4px 0 8px; }
+.sample-view p { line-height: 1.75; color: var(--muted); }
+.sample-view .tag { display: inline-block; }
+.sample-grid { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr); gap: 22px; margin-top: 16px; }
+.sample-list { display: grid; gap: 10px; margin-top: 8px; }
+.sample-paper { border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; background: #f8fbfa; display: grid; gap: 6px; }
+.sample-paper strong { font-size: 15px; }
+.sample-paper small { color: var(--muted); }
+.sample-paper .outline { justify-self: start; padding: 6px 10px; }
+.sample-reason { border-left: 3px solid var(--green); padding: 4px 0 4px 16px; min-width: 0; }
+.sample-reason h3 { margin: 4px 0 8px; }
+.sample-reason dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 13px; }
+.sample-reason dt { color: var(--muted); }
+.sample-reason dd { margin: 0; }
+.sample-keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.sample-graph { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 15px; }
+.sample-graph ul { margin: 8px 0 0; padding-left: 20px; }
+.sample-graph li { margin: 6px 0; }
+.sample-empty { padding: 13px; border-radius: 9px; background: var(--light); color: var(--ink); }
+.dark .demo-hero { background: #17292e; }
+.dark .direction-choice,.dark .sample-paper,.dark .sample-empty { background: #20383c; }
+@media(max-width:760px) {
+  .demo-home-grid,.sample-grid { grid-template-columns: 1fr; }
+  .demo-hero,.demo-section { padding: 18px 16px; }
+  .direction-examples { grid-template-columns: 1fr; }
+  .sample-view { padding: 18px 16px; }
+}
+
+.research-grid { display:grid; grid-template-columns:minmax(0,1fr) 265px; gap:20px; align-items:start; }
+.relations,.hot { padding:20px; min-width:0; }
+.hot p,.neighbor p,#relationCount,#method,.map-key,#weekLabel { font-size:13px; color:var(--muted); margin-top:5px; overflow-wrap:anywhere; }
+#hotspots { margin-top:12px; }
+.term { display:grid; grid-template-columns:1fr auto; text-align:left; width:100%; padding:12px 0; font-size:14px; overflow-wrap:anywhere; border-top:1px solid var(--line); }
+.term b { color:var(--green); font-size:12px; }
+.series { grid-column:1/-1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.series span { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; background:#eef6f3; border-radius:5px; font-size:11px; color:var(--muted); min-height:40px; }
+.series i { display:block; width:62%; background:#31a18d; border-radius:3px 3px 0 0; }
+.term:hover { color:var(--green); }
+.term:hover i { background:var(--green); }
+.relations .select { margin:14px 0; }
+.relations .select select { flex:1; min-width:0; max-width:100%; text-overflow:ellipsis; }
+.relations .select i { flex:none; }
+.relations .spread { gap:9px; flex-wrap:wrap; }
+.graph-tools,.map-key,.pager,.graph-switch { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
+.graph-tools { justify-content:space-between; margin-bottom:12px; }
+.graph-switch { background:#edf3f1; padding:4px; border-radius:9px; gap:0; }
+.graph-switch select { font-weight:600; font-size:13px; height:30px; padding-inline:7px; color:var(--green); }
+.graph-tools button,.pager button,#exportGraph { padding:6px 10px; font-size:13px; }
+#zoomLevel { font-size:12px; min-width:36px; text-align:center; font-variant-numeric:tabular-nums; }
+#network { position:relative; overflow:clip; touch-action:none; user-select:none; cursor:grab; height:clamp(340px,45vw,458px); border:1px solid var(--line); border-radius:12px; background:radial-gradient(#cadeD8 0.85px,transparent 1px) 0 0/16px 16px,#f6faf9; }
+#network:active,.vertex:active { cursor:grabbing; }
+.plane { position:absolute; left:50%; top:50%; margin:-224px 0 0 -380px; width:760px; height:448px; }
+.plane svg { position:absolute; inset:0; pointer-events:none; }
+.author { --tone:#5368ad; }
+.topic { --tone:#ad631d; }
+.keyword { --tone:#0b8476; }
+.vertex.paper { --tone:#295363; text-align:center; }
+.wire { fill:none; stroke:var(--tone); stroke-width:1.7px; opacity:.5; }
+.wire.lit { opacity:1; stroke-width:3px; }
+.vertex { position:absolute; transform:translate(-50%,-50%); display:block; padding:5px 9px; width:181px; height:50px; border-radius:10px; text-align:left; background:white; color:var(--ink); border:1px solid var(--line); border-left:4px solid var(--tone); box-shadow:0 2px 5px #1437440d; font-size:14px; line-height:1.4; }
+.vertex.paper { width:212px; font-size:14px; }
+.vertex small,.vertex span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vertex small { font-size:11px; font-weight:600; color:var(--tone); }
+.vertex.central { background:#087865; color:white; border-color:#087865; box-shadow:0 0 0 4px #60baa938; }
+.vertex.central small { color:#d5fff5; }
+.vertex:hover,.vertex:focus-visible { z-index:2; outline:2px solid var(--tone); outline-offset:2px; }
+.vertex.dim { opacity:.45; }
+.wire.dim { opacity:.09; }
+.map-key { font-size:12px; margin:12px 0; gap:12px; }
+.map-key span::before { content:""; background:var(--tone); width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px; }
+.pager { justify-content:space-between; margin-top:8px; }
+.facet-list .paper { display:block; width:100%; padding:12px 0; border-bottom:1px solid var(--line); }
+.facet-list { margin-bottom:14px; }
+#details .open-graph { margin-top:13px; color:var(--green); }
+#method { border-top:1px solid var(--line); padding-top:14px; }
+.dark .vertex:not(.central),.dark .series span,.dark .graph-switch { background:#223b41; }
+.dark .author { --tone:#acbaff; }
+.dark .topic { --tone:#f6b770; }
+.dark .keyword { --tone:#66dec4; }
+.dark .vertex.paper { --tone:#b4d7eb; }
+.dark #network { background:radial-gradient(#335156 0.8px,transparent 1px) 0 0/16px 16px,#122327; }
+.trends { margin-top:20px; padding:20px; min-width:0; }
+.trend-heading { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,.72fr); gap:12px 24px; align-items:end; }
+.trend-heading h2 { margin-top:3px; }
+.trend-heading>p { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.trend-eyebrow { color:var(--green); font-size:11px; font-weight:700; letter-spacing:.06em; }
+.trend-meta,.trend-notices { margin-top:12px; }
+.trend-meta strong { font-size:14px; }
+.trend-meta p,.trend-muted,.trend-note { margin-top:5px; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.trend-consistent { margin-top:8px; padding:9px 11px; border-radius:8px; color:#235c4e; background:#e7f5ef; font-size:13px; overflow-wrap:anywhere; }
+.trend-warning { margin-top:8px; padding:9px 11px; border-radius:8px; color:#725018; background:#fff5df; font-size:13px; overflow-wrap:anywhere; }
+.trend-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:12px; margin-top:14px; align-items:start; }
+.trend-term { min-width:0; padding:14px; border:1px solid var(--line); border-radius:11px; background:#fbfdfc; }
+.trend-term-head { display:flex; gap:9px; align-items:flex-start; justify-content:space-between; }
+.trend-term h3 { min-width:0; font-size:15px; overflow-wrap:anywhere; }
+.trend-badge { flex:none; border-radius:999px; padding:2px 7px; font-size:11px; font-weight:650; white-space:nowrap; }
+.trend-badge.ok { color:#17604f; background:#e3f4ed; }
+.trend-badge.warn { color:#79551c; background:#fff0d8; }
+.trend-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:12px; }
+.trend-metric { min-width:0; padding:8px; border-radius:8px; background:#eef6f3; }
+.trend-metric small,.trend-metric b { display:block; }
+.trend-metric small { color:var(--muted); font-size:11px; }
+.trend-metric b { margin-top:2px; font-size:16px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.trend-note { color:#75531d; }
+.trend-support { margin:11px 0 0; padding-top:10px; border-top:1px solid var(--line); }
+.trend-paper { display:block; width:100%; padding:8px 0; text-align:left; font-size:13px; line-height:1.45; overflow-wrap:anywhere; border-bottom:1px solid var(--line); }
+.trend-paper:last-child { border-bottom:0; }
+.dark .trend-term { background:#172d31; }
+.dark .trend-metric { background:#223b41; }
+.dark .trend-badge.ok { color:#9ae9d3; background:#214641; }
+.dark .trend-badge.warn { color:#ffd39a; background:#453828; }
+.dark .trend-note { color:#f7d195; }
+.dark .trend-consistent { color:#a9ecdb; background:#214641; }
+.dark .trend-warning { color:#f7d195; background:#453828; }
+@media(max-width:980px) {
+  .research-grid { grid-template-columns:minmax(0,1fr); }
+  #hotspots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px; }
+  .trend-heading { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:650px) {
+  .hot,.relations,.trends { padding:13px; }
+  #hotspots { grid-template-columns:1fr; }
+  .map-key { gap:7px; }
+  .graph-tools,.graph-tools .actions { gap:6px; }
+  .graph-tools button { padding:5px 8px; }
+  .graph-switch select { font-size:12px; }
+  .trend-list { grid-template-columns:minmax(0,1fr); }
+  .trend-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+nav { overflow-x:auto; }
+#discovery-error:empty { display:none; }
+#discover details { margin-bottom:0; }
+nav button { flex:none; white-space:nowrap; }
+#discover { max-width:960px; margin:auto; overflow-wrap:anywhere; }
+.discover-line { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.discover-intro,.discover-card { padding:22px 26px; margin:0 0 14px; }
+.discover-intro>.discover-line,.discover-card>.discover-line:first-child { justify-content:space-between; }
+#discover :is(h2,h3,p) { margin:0; }
+#discover p:not(:empty) { margin-top:8px; }
+#discover h3 { font-size:19px; }
+.discover-periods { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0; }
+.discover-periods>div,.discover-signal { background:var(--light); border-radius:10px; padding:14px 18px; }
+.discover-rank,.discover-muted,.discover-periods p { color:var(--muted); font-size:14px; }
+.discover-rank { font-variant-numeric:tabular-nums; font-weight:600; }
+.discover-signal { font-size:13px; padding:4px 10px; color:var(--green); }
+.discover-controls { margin:22px 0 14px; }
+.discover-stats { gap:8px 24px; margin:10px 0; font-variant-numeric:tabular-nums; }
+#discover summary,.discover-proof button { cursor:pointer; color:var(--green); font-weight:600; text-align:left; }
+#discover summary { margin-top:12px; font-size:14px; }
+.discover-proof { border-top:1px solid var(--line); padding:14px 0; margin-top:12px; }
+.discover-proof button { display:block; margin-top:4px; }
+.discover-proof button:hover { text-decoration:underline; }
+#discover input { accent-color:var(--green); width:17px; height:17px; }
+@media(max-width:700px) {
+  .discover-periods { grid-template-columns:1fr; gap:8px; }
+  .discover-intro,.discover-card { padding:16px; }
+  nav { justify-content:space-between; gap:5px; }
+}
+
+.ev-heading,.ev-tools,.ev-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.ev-tools { margin-top:16px; justify-content:flex-start; gap:18px; }
+.ev-tools select,.ev-side select { color:var(--ink); max-width:100%; }
+.ev-layout { display:grid; grid-template-columns:minmax(220px,30%) minmax(0,1fr); align-items:start; gap:16px; }
+.ev-side { padding:14px; min-width:0; }
+.ev-side>.outline { width:100%; }
+.ev-list { position:relative; margin:10px 0; max-height:490px; overflow:auto; }
+.ev-row { width:100%; text-align:left; padding:13px 11px; border-radius:8px; gap:6px; }
+.ev-row strong { overflow-wrap:anywhere; min-width:0; }
+.ev-row span { color:var(--muted); font-size:13px; }
+.ev-row:hover,.ev-row[aria-pressed=true],.ev-metrics,.ev-lead { background:var(--light); }
+.ev-row[aria-pressed=true] :is(span,strong),.ev-lead strong,.ev-lead button { color:var(--green); }
+.ev-detail { padding:24px; min-width:0; }
+.ev-metrics,.ev-axis { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; margin:16px 0; border-radius:12px; padding:12px; }
+.ev-metrics span,.ev-axis { color:var(--muted); font-size:13px; }
+.ev-metrics strong { display:block; font-size:23px; font-variant-numeric:tabular-nums; }
+.ev-chart { display:flex; gap:2px; margin-top:14px; height:100px; border-bottom:1px solid var(--line); }
+.ev-chart button { min-width:0; flex:1; border-radius:3px; }
+.ev-chart button:is(:hover,[aria-pressed=true],:focus-visible) { background:var(--light); outline:1px solid var(--green); }
+.ev-chart svg { width:100%; height:100%; }
+.ev-old { color:#8299ad; }
+.ev-now { color:var(--green); }
+.ev-gap { stroke:var(--muted); stroke-dasharray:3 3; vector-effect:non-scaling-stroke; fill:none; }
+.ev-axis { grid-template-columns:1fr 1fr; margin:6px 0; padding:0; }
+.ev-date { max-width:100%; margin-top:12px; color:var(--ink); }
+.ev-readout:not(:empty),.ev-lead { margin:16px 0; border-radius:10px; padding:16px; }
+.ev-readout:not(:empty) { border:1px solid var(--line); max-height:340px; overflow:auto; }
+.ev-lead button { display:block; text-align:left; margin-top:10px; font-weight:600; }
+.ev-lead button:hover { text-decoration:underline; }
+@media(max-width:720px) {
+  .ev-layout { grid-template-columns:minmax(0,1fr); }
+  .ev-list { max-height:165px; }
+  .ev-detail { padding:15px; }
+  .ev-chart { gap:1px; }
+  .ev-axis { font-size:11px; }
+}
+</style>
+</head><body>
+<header><div class="wrap top">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#087865"/><path d="m9 21 8-12 10 6-4 12-14-6 18-6M17 9l6 18" fill="none" stroke="#b8f1db" stroke-width="1.5"/><g fill="white"><circle cx="9" cy="21" r="3.6"/><circle cx="17" cy="9" r="3.2"/><circle cx="27" cy="15" r="3.2"/><circle cx="23" cy="27" r="3"/></g></svg>ResearchGraph<span>AI</span></div>
+<nav aria-label="视图"><button data-page="home" id="demoHomeNav" hidden><i data-icon="book"></i>首页</button><button data-page="all"><i data-icon="library"></i>论文库</button><button data-page="saved"><i data-icon="bookmark"></i>我的收藏<b id="savedCount">0</b></button><button data-page="daily"><i data-icon="calendar"></i>科研日报</button><button data-page="graph"><i data-icon="graph"></i>研究图谱</button><button data-page="discover"><i data-icon="search"></i>新词发现</button></nav>
+<div class="right"><small id="mode"></small><button class="square" id="theme" title="深色模式" aria-label="深色模式"><i data-icon="moon"></i></button><button class="square" aria-label="使用说明" title="使用说明" id="help"><i data-icon="help"></i></button></div>
+</div></header>
+<main class="wrap">
+<section id="demoIntro" class="demo-home" hidden aria-labelledby="demoIntroTitle">
+<div class="panel demo-hero">
+<span class="tag" id="hubBadge">虚构示例</span>
+<h1 id="demoIntroTitle" tabindex="-1">科研日报与热点</h1>
+<p>从一篇值得读的论文开始，查看推荐理由、近七日的关键词变化和相关研究。</p>
+<p class="demo-intro-date" id="demoIntroDate"></p>
+<p id="publicEditionNote">14 天公开试刊 · arXiv 检索范围（UTC）2026-12-10 15:16 至 2026-12-24 15:16。这是固定日期的验证试刊。七日热点需要积累可比较的历史日报。</p>
+<div class="demo-intro-actions" aria-label="首页内容">
+<button id="demoJumpPapers" class="primary">今日精选</button>
+<button id="demoJumpTrends" class="outline">七日热点</button>
+<button id="demoJumpArchive" class="outline">历史归档</button>
+</div>
+<p class="hint" id="hubScope">示例使用内置虚构数据，无需安装，页面不会联网。收藏与笔记只保存在当前浏览器。</p>
+</div>
+<div class="demo-home-grid">
+<section class="panel demo-section" aria-labelledby="demoPapersTitle">
+<h2 id="demoPapersTitle" tabindex="-1">今日精选</h2>
+<p id="demoPaperCount"></p>
+<ul id="demoPapers" class="demo-list"></ul>
+<div class="demo-intro-actions">
+<button id="demoOpenDaily" class="primary"><span id="hubDailyLabel">查看今日示例日报</span><i data-icon="arrow"></i></button>
+<button id="demoOpenReason" class="outline">查看推荐理由</button>
+</div>
+</section>
+<section class="panel demo-section" aria-labelledby="demoTrendsTitle">
+<h2 id="demoTrendsTitle" tabindex="-1">七日热点</h2>
+<p id="hubTrendScope">按本期命中论文数排列，和前七个 UTC 日对比。只统计示例推荐库。</p>
+<p id="demoTrendCoverage"></p>
+<ul id="demoTrends" class="demo-list"></ul>
+<div class="demo-intro-actions">
+<button id="demoOpenTrends" class="primary">查看论文证据与覆盖<i data-icon="arrow"></i></button>
+<button id="demoOpenGraph" class="outline">探索研究图谱</button>
+</div>
+</section>
+</div>
+<section class="panel demo-section" aria-labelledby="demoArchiveTitle">
+<h2 id="demoArchiveTitle" tabindex="-1">历史归档</h2>
+<p id="demoArchiveCount"></p>
+<div class="demo-archive-actions">
+<label class="select"><i data-icon="calendar"></i><select id="demoArchive" aria-label="选择示例日报日期"></select></label>
+<button id="demoOpenArchive" class="outline">打开所选日报<i data-icon="arrow"></i></button>
+</div>
+</section>
+</section>
+<div id="pageHeading" class="heading"><div><h1 id="title" tabindex="-1">论文库</h1><p id="subtitle"></p></div><div class="desk-actions"><button id="settings" class="outline" hidden><i data-icon="sliders"></i>研究设置</button>
+<button id="run" class="primary" hidden><i data-icon="run"></i>采集与日报</button>
+<button class="primary" id="latest"><i data-icon="book"></i>查看最新日报<i data-icon="arrow"></i></button></div></div>
+<p id="notice" role="status" hidden></p>
+<section id="workspace" hidden></section>
+<section id="welcome" class="panel" hidden>
+<div class="welcome-copy">
+<span class="tag">第一次使用 · 无需模型或密钥</span>
+<h2>先看懂，再用自己的方向开始</h2>
+<p>先看一份完全虚构的示例日报，不连接网络，也不会改动你的设置或笔记。也可以直接告诉我们一个研究方向和几个英文检索词；确认发送范围前，不会向 arXiv 发出请求。</p>
+<div class="welcome-actions">
+<button id="startSample" class="primary">看示例日报<i data-icon="arrow"></i></button>
+<button id="startProfile" class="outline">设置我的研究方向</button>
+</div>
+<p class="hint">示例与真实资料隔离。正式保存后，第一步只填写方向、检索词和推荐篇数；分类、权重、时间窗口和模型仍在高级设置中。</p></div>
+<div class="welcome-art" aria-hidden="true">
+<svg viewBox="0 0 300 200" width="100%" fill="none">
+<g stroke="#62ad9c" stroke-width="2"><path d="m40 80 55-50 75 50 70-44 23 98-86 34-85-32-52-56 130 0 7 88M95 30l-3 106 148-100M263 134 170 80"/></g>
+<g fill="#178976" stroke="#b8e7d8" stroke-width="5"><circle cx="40" cy="80" r="9"/><circle cx="95" cy="30" r="7"/><circle cx="92" cy="136" r="11"/><circle cx="177" cy="168" r="8"/><circle cx="240" cy="36" r="10"/><circle cx="263" cy="134" r="7"/></g>
+<rect x="120" y="44" width="79" height="100" rx="9" fill="#09816e"/>
+<path d="M136 65h45m-45 14h36m-36 14h46m-46 14h27" stroke="#dcfff6" stroke-width="5" stroke-linecap="round"/>
+</svg></div></section>
+<section id="sampleView" class="panel sample-view" hidden></section>
+<section id="overview" class="panel">
+<div class="metrics">
+<div><span><i data-icon="layers"></i>收录论文</span><strong id="total"></strong><small>篇</small></div>
+<div><span><i data-icon="tag"></i>研究主题</span><strong id="subjects"></strong><small>个</small></div>
+<div><span><i data-icon="calendar"></i>科研日报</span><strong id="editions"></strong><small>份</small></div>
+</div>
+<div class="trend"><div class="spread"><strong>近 7 日推荐趋势</strong><span id="range"></span></div><div id="chart"></div></div>
+</section>
+<section id="historyStatus" class="panel history-status" hidden></section>
+<section id="library">
+<div class="toolbar"><label class="search"><i data-icon="search"></i><input id="search" type="search" aria-label="搜索论文" placeholder="搜索论文标题、作者、摘要或关键词…"></label>
+<label class="select"><i data-icon="filter"></i><select id="topic" aria-label="筛选研究主题"><option value="">全部主题</option></select></label>
+<label class="select"><select aria-label="阅读进度" id="progress"><option value="">全部进度</option><option value="unread">未读</option><option value="reading">在读</option><option value="read">已读</option><option value="notes">有笔记</option></select></label>
+<label class="select"><i data-icon="sort"></i><select id="order" aria-label="排序"><option value="score">按相关度</option><option value="time">按收录时间</option><option value="title">按标题排序</option></select></label></div>
+<div class="spread result"><h2 id="count" aria-live="polite"></h2><div class="actions"><button id="clear" hidden>清除筛选</button>
+<button id="export"><i data-icon="download"></i>导出清单</button></div></div>
+<div class="panel" id="rows"></div>
+<div id="pages"></div>
+</section>
+<section id="daily" hidden><label class="select"><i data-icon="calendar"></i><select id="edition" aria-label="选择日报"></select></label><section id="brief" class="panel"></section></section>
+<section id="discover" hidden></section>
+<section id="graph" hidden>
+<div class="research-grid">
+<section class="panel relations">
+<div class="spread"><h2>论文关联</h2><button class="outline" id="exportGraph" title="导出全部去重论文、署名、主题、关键词和关系，不含笔记"><i data-icon="download"></i>导出全库图谱 · JSON</button></div>
+<label class="select"><i data-icon="file"></i><select aria-label="中心论文" id="focus"></select></label>
+<div id="canvasWrap">
+<div class="graph-tools">
+<label class="graph-switch"><select id="relationMode" aria-label="关联方式"><option value="similar">相似论文</option><option value="author">同名作者</option></select></label>
+<div class="actions"><button id="zoomOut" class="outline" aria-label="缩小">−</button><span id="zoomLevel" aria-live="polite"></span><button id="zoomIn" class="outline" aria-label="放大">＋</button><button id="resetGraph" class="outline">复位</button></div>
+</div>
+<div id="network" role="group" aria-label="论文关系图"></div>
+<div class="pager"><button id="moreAuthors" class="outline" hidden></button><button id="moreTags" class="outline" hidden></button></div>
+<div class="map-key"><span class="author">署名</span><span class="topic">主题</span><span class="keyword">关键词</span>点击查看详情，拖动节点或平移画布</div>
+</div>
+<div id="method"></div><div id="relationCount" aria-live="polite"></div><div id="neighbors"></div>
+</section>
+<section class="panel hot"><h2>研究热点</h2><p>全库命中篇数 · 点击筛选论文</p>
+<p id="weekLabel"></p><p>近七日每天去重，柱高按各词峰值缩放。– 表示无日报，* 表示已确认命中或覆盖不完整，? 表示关键词证据不完整、不能确认零命中。</p><p id="hotspotQuality" class="trend-warning" hidden></p><div id="hotspots"></div></section>
+</div>
+<section id="recommendationTrends" class="panel trends" aria-labelledby="trendTitle">
+<div class="trend-heading">
+<div><span class="trend-eyebrow" id="trendLibraryLabel">个人推荐库</span><h2 id="trendTitle" tabindex="-1">推荐关键词 · 七日对比</h2></div>
+<p id="trendScopeLabel">只统计本机日报中已经入选推荐的论文，不代表整个学术界的研究热度。同一窗口内，同一关键词对应的同一基础论文 ID 只计一次。</p>
+</div>
+<div id="trendMeta" class="trend-meta"></div>
+<div id="trendNotices" class="trend-notices"></div>
+<div id="trendList" class="trend-list" aria-live="polite"></div>
+</section>
+</section>
+<noscript>请在浏览器中启用 JavaScript 以查看本地论文库。</noscript>
+</main>
+<footer class="wrap"><span>ResearchGraph AI</span><span>离线快照 · 仅保存在本机</span></footer>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head spread"><strong id="dialogTitle"></strong><button class="square" id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="details"></div></dialog>
+<script type="application/json" id="payload">{"batches":[{"id":"59428f7d-bfa4-4921-9d48-e0334f4ac549","time":"2026-12-24T15:44:18.111212+00:00","archive_day":null,"rolling":false,"ambiguous_intent":false,"collection_intent":null,"report_integrity":"unknown","coverage_superseded":false,"generated_at":"2026-12-24T15:44:18.940126+00:00","candidates":1,"items":[{"source":"arxiv","paper_id":"2612.20542","version_no":1,"title":"BioScout: Agentic Evidence Navigation for Biomedical Knowledge Graph Link Prediction","authors":["Pengcheng Wu","Jiahua Rao","Yuedong Yang"],"published_at":"2026-12-13T08:33:36Z","topics":["\u94fe\u63a5\u9884\u6d4b"],"score":6.1929,"reason":"graph link prediction (\u6807\u9898, \u8fde\u7eed\u77ed\u8bed) +5.0 \u00b7 \u4e3b\u9898 +1.00 \u00b7 \u65b0\u8fd1\u5ea6 +0.1929","questions":[],"relevance":"","analysis_state":"disabled","keywords":["graph link prediction"],"keyword_evidence":"valid","claims":[],"url":"https://arxiv.org/abs/2612.20542v1"}],"warnings":[],"incomplete":false,"collection_status":"complete","analysis_status":"disabled","analysis_counts":{"complete":0,"not_requested":0,"disabled":1,"incomplete":0,"unknown":0},"scope":{"query_hash":"28def4d71fb882e4006440fd76efc1e68b1ae1657d9a685e9af20bc3b4fb90ca","source":"arxiv","ranker_version":"keyword-v3","window_start":"2026-12-10T15:16:36.852804+00:00","window_end":"2026-12-24T15:16:36.852804+00:00","extension":"graph-learning-a12db2aee3c86f03"}}],"skipped":0,"demo":false,"publicHub":true,"key":"public-hub-v1","issues":[],"publicColumn":{"id":"graph-learning-a12db2aee3c86f03","name":"\u56fe\u5b66\u4e60\u89c2\u5bdf","source":"arXiv"}}</script>
+<script>(async () => {
+"use strict";
+
+// Input is the library's most recent recommendation per arXiv identity.
+function hotTerms(items) {
+  const frequency = new Map();
+  for (const p of items) {
+    for (const term of new Set(p.keywords)) frequency.set(term,(frequency.get(term)||0)+1);
+  }
+  return [...frequency].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+}
+
+function relatedPapers(items, center) {
+  const common = (a,b) => [...new Set(a.filter(x=>b.includes(x)))];
+  return items.filter(p=>p.paper_id!==center.paper_id).map(p=>({
+    paper:p,
+    terms:common(center.keywords,p.keywords),
+    topics:common(center.topics,p.topics)
+  })).filter(edge=>edge.terms.length||edge.topics.length)
+    .sort((a,b)=>b.terms.length-a.terms.length||b.topics.length-a.topics.length||
+      b.paper.score-a.paper.score||a.paper.paper_id.localeCompare(b.paper.paper_id));
+}
+
+function readingList(items, demo) {
+  // CSV quoting alone does not stop spreadsheet programs from evaluating formulas.
+  function cell(value) {
+    let text=String(value??"").replace(/[\u0000-\u001f\u007f]/g," ");
+    if (/^[\s\u200b\ufeff]*[=+\-@＝＋－＠]/u.test(text)) text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }
+  const rows=[["来源","论文编号","版本","论文标题","作者","收录日期 UTC","主题","关键词","得分","原文"]];
+  for(const p of items) rows.push([
+    demo?"虚构演示":"arXiv",p.paper_id,p.version_no?"v"+p.version_no:"",
+    p.title,p.authors.join(", "),p.day,p.topics.join(" / "),p.keywords.join(" / "),
+    p.score.toFixed(4),p.url||""
+  ]);
+  return "\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+}
+
+function downloadList(items) {
+  const csv=readingList(items,demo);
+  const link=el("a");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  link.href=url;
+  link.download="ResearchGraph-"+(demo?"demo-":"")+(page==="saved"?"saved":"papers")+".csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+function analysisNodes(p) {
+  const nodes=[];
+  if(p.abstract) {
+    const box=el("details","abstract");
+    box.open=true;
+    box.append(el("summary",null,demo?"摘要示例 · 虚构":"论文摘要"),el("p",null,p.abstract));
+    nodes.push(box);
+  }
+  if(p.claims.length) {
+    nodes.push(el("h3",null,"AI 分析 · "+p.claims.length+" 条附引文"),
+      el("p","hint","仅据原日报摘要分析展示。展开引文核对原句，推断仍需查阅论文。"));
+    for(const claim of p.claims) {
+      const box=el("div","claim"), citations=el("details");
+      citations.append(el("summary",null,"查看引文 · "+claim.evidence.length));
+      for(const ref of claim.evidence) {
+        const quote=el("blockquote");
+        if(ref.sentence) quote.append(el("b",null,"第 "+ref.sentence+" 句  "));
+        quote.append(document.createTextNode(ref.quote));
+        citations.append(quote);
+      }
+      box.append(el("b",null,claim.label),el("p",null,claim.text),citations);
+      nodes.push(box);
+    }
+  } else {
+    const state={disabled:"该批次未启用 AI 分析",not_requested:"该批次未请求 AI 分析",
+      failed:"原日报的分析未完成",budget_exhausted:"原日报的分析预算已用尽",
+      no_abstract:"该批次未获取摘要"};
+    nodes.push(el("p","hint",state[p.analysis_state]||"原日报没有可展示的带引文分析"));
+  }
+  return nodes;
+}
+
+"use strict";
+
+// Personal recommendations only. These helpers never read private reading data.
+const TREND_DAY_MS=86400000;
+const TREND_SMALL_SAMPLE=5;
+const TREND_CONFIG_UNKNOWN="report-v1 未记录推荐门槛、top_k、核心主题要求等配置，无法确认它们是否变化；本页不把推荐变化解释为整个学术界热度。";
+const TREND_SCOPE_CHANGED="研究范围发生变化，数据不可直接比较。";
+
+function trendEvidenceUsable(state) {
+  return state==="valid"||state==="zero-recommendations";
+}
+
+function trendParseInstant(value) {
+  if(typeof value!=="string") return NaN;
+  const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/
+    .exec(value);
+  if(!match) return NaN;
+  const numbers=match.slice(1,7).map(Number),year=numbers[0],month=numbers[1],day=numbers[2];
+  const hour=numbers[3],minute=numbers[4],second=numbers[5];
+  if(year<100||month<1||month>12||day<1||hour>23||minute>59||second>59) return NaN;
+  const leap=year%4===0&&(year%100!==0||year%400===0);
+  const daysInMonth=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+  if(day>daysInMonth) return NaN;
+  const zone=match[8];
+  if(zone!=="Z") {
+    const offsetHours=Number(zone.slice(1,3)),offsetMinutes=Number(zone.slice(4,6));
+    if(offsetHours>23||offsetMinutes>59) return NaN;
+  }
+  return Date.parse(value);
+}
+
+function trendDate(value) {
+  const ms=trendParseInstant(value);
+  return Number.isFinite(ms)?new Date(ms).toISOString().slice(0,10):null;
+}
+
+function trendDayAdd(day,amount) {
+  return new Date(Date.parse(day+"T00:00:00Z")+amount*TREND_DAY_MS).toISOString().slice(0,10);
+}
+
+function trendInstantLabel(value) {
+  const ms=trendParseInstant(value);
+  return Number.isFinite(ms)?new Date(ms).toISOString().slice(0,16).replace("T"," ")+" UTC":"未知";
+}
+
+function trendWindowLengthText(window) {
+  const seconds=window.days.flatMap(day=>day.batches).map(batch=>trendQueryWindowSeconds(batch.scope));
+  if(!seconds.length||seconds.some(value=>value===null)) return "无法确认";
+  const format=value=>value%86400===0?value/86400+" 天":
+    value%3600===0?value/3600+" 小时":value+" 秒";
+  return [...new Set(seconds)].sort((a,b)=>a-b).map(format).join(" / ");
+}
+
+function trendTimeText(window) {
+  const value=trendTimeCalibration(window),format=seconds=>seconds%86400===0
+    ?seconds/86400+" 天":seconds%3600===0?seconds/3600+" 小时":seconds+" 秒";
+  if(value.status==="normal") return "正常滚动（窗口结束与采集开始一致）";
+  if(value.status==="backfill") return "历史回补（窗口结束早于采集开始 "+format(value.offsets[0])+"）";
+  if(value.status==="mixed") return "混合时间口径（窗口内偏移不一致）";
+  return "无法确认";
+}
+
+function trendIssueDate(issue) {
+  return issue&&typeof issue.date==="string"&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(issue.date)
+    ?issue.date:null;
+}
+
+function trendKeyword(value) {
+  return typeof value==="string"?value.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase():"";
+}
+
+function trendOrder(a,b) {
+  return a<b?-1:a>b?1:0;
+}
+
+function trendRate(n1,n0) {
+  return n0>0?(n1-n0)/n0*100:null;
+}
+
+function trendQueryWindowSeconds(scope) {
+  if(!scope) return null;
+  const start=trendParseInstant(scope.window_start),end=trendParseInstant(scope.window_end);
+  return Number.isFinite(start)&&Number.isFinite(end)&&end>start?(end-start)/1000:null;
+}
+
+function trendTimeCalibration(window) {
+  const reports=window.days.flatMap(day=>day.batches),offsets=[];
+  let invalid=false;
+  for(const batch of reports) {
+    const scope=batch.scope||{},started=trendParseInstant(batch.time);
+    const start=trendParseInstant(scope.window_start),end=trendParseInstant(scope.window_end);
+    if(!Number.isFinite(started)||!Number.isFinite(start)||!Number.isFinite(end)||
+      end<=start||end>started) {invalid=true;continue;}
+    offsets.push(Math.round((started-end)/1000));
+  }
+  const values=[...new Set(offsets)].sort((a,b)=>a-b);
+  let status="unknown";
+  if(reports.length&&!invalid&&values.length===1) status=values[0]===0?"normal":"backfill";
+  else if(!invalid&&values.length>1) status="mixed";
+  return {status,offsets:values};
+}
+
+const TREND_ANALYSIS_KEYS=["complete","incomplete","disabled","not_requested","unknown"];
+
+function trendAnalysisSummary(reports) {
+  const counts={complete:0,incomplete:0,disabled:0,not_requested:0,unknown:0};
+  let missing=0;
+  for(const report of reports) {
+    const value=report.analysis_counts;
+    if(!value||!TREND_ANALYSIS_KEYS.every(key=>Number.isInteger(value[key])&&value[key]>=0)) {
+      missing++;
+      continue;
+    }
+    for(const key of TREND_ANALYSIS_KEYS) counts[key]+=value[key];
+  }
+  const active=TREND_ANALYSIS_KEYS.filter(key=>counts[key]>0);
+  let status="none";
+  if(!reports.length) status="no-reports";
+  else if(missing) status="metadata-missing";
+  else if(active.length>1) status="mixed";
+  else if(active.length===1) status=active[0]==="complete"?"success":active[0];
+  return {status,counts,reports:reports.length,missingReports:missing};
+}
+
+function trendKeywordEvidence(reports) {
+  const counts={valid:0,missing:0,malformed:0,inconsistent:0,uncertain:0,unknown:0};
+  let recommendations=0,itemsKnown=true;
+  for(const report of reports) {
+    if(!Array.isArray(report.items)) {itemsKnown=false;continue;}
+    for(const item of report.items) {
+      recommendations++;
+      let state=item&&item.keyword_evidence;
+      if(state==="valid"&&!Array.isArray(item.keywords)) state="malformed";
+      if(Object.hasOwn(counts,state)) counts[state]++;
+      else counts.unknown++;
+    }
+  }
+  let state="valid";
+  if(!reports.length) state="no-reports";
+  else if(!itemsKnown) state="unknown";
+  else if(!recommendations) state="zero-recommendations";
+  else if(counts.malformed) state="malformed";
+  else if(counts.inconsistent) state="inconsistent";
+  else if(counts.missing) state="missing";
+  else if(counts.uncertain) state="uncertain";
+  else if(counts.unknown) state="unknown";
+  return {state,counts,recommendations};
+}
+
+function trendWindow(batches,issues,start,end) {
+  const length=1+(Date.parse(end)-Date.parse(start))/TREND_DAY_MS;
+  const days=Array.from({length},(_,i)=>{
+    const date=trendDayAdd(start,i);
+    const at=batches.filter(b=>trendDate(b.time)===date);
+    const dayIssues=issues.filter(issue=>trendIssueDate(issue)===date);
+    let status="missing";
+    if(at.some(b=>b.collection_status==="incomplete")) status="incomplete";
+    else if(at.some(b=>b.collection_status!=="complete")||dayIssues.length) status="unknown";
+    else if(at.length) status="complete";
+    return {date,status,batches:at,issues:dayIssues.length};
+  });
+  const reports=days.flatMap(d=>d.batches);
+  const analysis={complete:0,partial:0,not_requested:0,disabled:0,
+    incomplete:0,unknown:0,not_applicable:0,"optional-mixed":0};
+  for(const b of reports) if(Object.hasOwn(analysis,b.analysis_status)) analysis[b.analysis_status]++;
+  // Only reports for the cutoff day can establish whether that day had ended
+  // when their snapshot was generated. A delayed report for an older day must
+  // not promote a same-day cutoff report to an ended-day observation.
+  const cutoff=days.find(day=>day.date===end);
+  const generated=(cutoff?cutoff.batches:[]).map(b=>trendParseInstant(b.generated_at));
+  const snapshotAt=generated.length&&generated.every(Number.isFinite)?Math.max(...generated):null;
+  const closed=snapshotAt===null?null:snapshotAt>=Date.parse(trendDayAdd(end,1)+"T00:00:00Z");
+  const hasIssues=days.some(day=>day.issues);
+  let dataState="complete";
+  if(!days.every(day=>day.status==="complete")) {
+    if(!reports.length) dataState=hasIssues?"damaged-empty":"missing";
+    else if(hasIssues) dataState="damaged";
+    else if(days.some(day=>day.status==="unknown")) dataState="unknown";
+    else dataState="partial";
+  }
+  return {
+    start,end,
+    days,
+    complete:days.every(d=>d.status==="complete"),
+    missingDays:days.filter(d=>d.status==="missing").length,
+    unknownDays:days.filter(d=>d.status==="unknown").length,
+    incompleteDays:days.filter(d=>d.status==="incomplete").length,
+    reportCount:days.reduce((n,d)=>n+d.batches.length,0),
+    analysis,itemAnalysis:trendAnalysisSummary(reports),
+    keywordEvidence:trendKeywordEvidence(reports),dataState,
+    generatedAt:snapshotAt===null?null:new Date(snapshotAt).toISOString(),closed
+  };
+}
+
+function trendScope(batches,current,previous) {
+  const collect=(window,field)=>{
+    const values=window.days.flatMap(d=>d.batches).map(b=>{
+      const value=b.scope&&b.scope[field];
+      return typeof value==="string"&&value.trim()?value:null;
+    });
+    return {missing:values.some(v=>v===null),values:[...new Set(values.filter(Boolean))].sort(trendOrder)};
+  };
+  const compare=(field,label,optional=false)=>{
+    const now=collect(current,field),before=collect(previous,field);
+    if(optional&&now.missing&&before.missing&&!now.values.length&&!before.values.length)
+      return {status:"not-recorded",field,label};
+    if(now.missing||before.missing||!now.values.length||!before.values.length)
+      return {status:"unknown",field,label};
+    if(now.values.length>1||before.values.length>1) return {status:"mixed",field,label};
+    if(now.values.length!==before.values.length||
+      now.values.some((value,index)=>value!==before.values[index]))
+      return {status:"changed",field,label};
+    return {status:"same",field,label};
+  };
+  const query=compare("query_hash","研究范围"),source=compare("source","论文来源");
+  const ranker=compare("ranker_version","排名器版本");
+  const extension=compare("extension","栏目口径",true);
+  const spans=(window)=>{
+    const values=window.days.flatMap(d=>d.batches).map(b=>trendQueryWindowSeconds(b.scope));
+    return {missing:values.some(value=>value===null),values:[...new Set(values.filter(value=>value!==null))].sort((a,b)=>a-b)};
+  };
+  const nowSpan=spans(current),beforeSpan=spans(previous);
+  let lookback={status:"unknown",field:"query_window_seconds",label:"查询回溯长度"};
+  if(!nowSpan.missing&&!beforeSpan.missing&&nowSpan.values.length&&beforeSpan.values.length) {
+    if(nowSpan.values.length>1||beforeSpan.values.length>1) lookback.status="mixed";
+    else if(nowSpan.values[0]===beforeSpan.values[0]) lookback.status="same";
+    else lookback.status="changed";
+  }
+  const checks=[query,source,ranker,lookback,extension];
+  const nowTime=trendTimeCalibration(current),beforeTime=trendTimeCalibration(previous);
+  let time={status:"unknown",offsets:[]};
+  if(nowTime.status!=="unknown"&&beforeTime.status!=="unknown") {
+    if(nowTime.status==="mixed"||beforeTime.status==="mixed") time={status:"mixed",offsets:[]};
+    else if(nowTime.status!==beforeTime.status||
+      nowTime.offsets.length!==beforeTime.offsets.length||
+      nowTime.offsets.some((value,index)=>value!==beforeTime.offsets[index]))
+      time={status:"changed",offsets:[...new Set([...nowTime.offsets,...beforeTime.offsets])]};
+    else time={status:nowTime.status,offsets:nowTime.offsets};
+  }
+  let status="matched",message="已记录的查询指纹、来源、查询窗口长度和排名器版本一致；未记录的配置见下方说明。";
+  if(checks.some(check=>check.status==="mixed")||time.status==="mixed") {
+    status="mixed";message="窗口内日报的查询范围、来源、栏目口径、查询回溯长度、时间锚点或排名器不一致，无法确认统一统计口径。";
+  } else if(query.status==="changed"||source.status==="changed"||lookback.status==="changed") {
+    status="changed";message=TREND_SCOPE_CHANGED;
+  } else if(time.status==="changed") {
+    status="changed";message="查询时间口径发生变化（正常滚动与历史回补不可混比），数据不可直接比较。";
+  } else if(time.status==="backfill") {
+    status="backfill";message="两期使用了历史回补时间窗口，不等同于相对采集开始时间的正常滚动查询，不作确定环比。";
+  } else if(ranker.status==="changed") {
+    status="ranking-changed";message="排名器版本不同，排名规则不一致，数据不可直接比较。";
+  } else if(extension.status==="changed") {
+    status="extension-changed";message="公开栏目的采集或推荐口径已变化，数据不可直接比较。";
+  } else if(checks.some(check=>check.status==="unknown")||time.status==="unknown") {
+    status="unknown";message="现有日报缺少查询范围、来源、栏目口径、查询回溯时间或排名器信息，或时间锚点无法确认，无法比较。";
+  }
+  return {status,message,query,source,ranker,extension,lookback,time,configurationKnown:false,configurationNote:TREND_CONFIG_UNKNOWN};
+}
+
+function trendPapers(window) {
+  const byTerm=new Map();
+  const ordered=[...window.days.flatMap(d=>d.batches)]
+    .sort((a,b)=>String(b.time).localeCompare(String(a.time))||
+      String(b.id).localeCompare(String(a.id)));
+  for(const batch of ordered) for(const item of batch.items||[]) {
+    const id=item&&typeof item.paper_id==="string"?item.paper_id:null;
+    if(!id||!Array.isArray(item.keywords)) continue;
+    for(const raw of item.keywords) {
+      const term=trendKeyword(raw);
+      if(!term) continue;
+      if(!byTerm.has(term)) byTerm.set(term,new Map());
+      const papers=byTerm.get(term);
+      if(!papers.has(id)) papers.set(id,{
+        paperId:id,title:typeof item.title==="string"?item.title:id,
+        versionNo:item.version_no??null,day:trendDate(batch.time),batchId:batch.id,paper:item
+      });
+    }
+  }
+  return byTerm;
+}
+
+function historyCoverage(batches,issues,asOf) {
+  const rolling=batches.filter(b=>b.rolling&&b.report_integrity!=="invalid"&&
+    !b.coverage_superseded&&trendDate(b.time));
+  const archived=batches.filter(b=>b.archive_day);
+  const other=batches.filter(b=>!b.rolling&&!b.archive_day);
+  const bad=new Set([...issues.map(trendIssueDate),...other.map(b=>trendDate(b.time))]);
+  const days=Array.from({length:60},(_,i)=>{
+    const date=trendDayAdd(asOf,-i);
+    const reports=rolling.filter(b=>trendDate(b.time)===date);
+    const state=bad.has(date)||reports.some(b=>b.collection_status!=="complete")?"uncertain":
+      reports.length?"complete":"missing";
+    return {date,state};
+  });
+  const latest=rolling.map(b=>trendDate(b.time)).sort(trendOrder).at(-1);
+  return {days,latest,archived:archived.length,other:other.length};
+}
+
+function trendPeriods(batches,issues=[],span=7) {
+  if(span!==7&&span!==30) throw RangeError("Expected 7 or 30 days");
+  const dated=(Array.isArray(batches)?batches:[]).filter(b=>b&&!b.archive_day&&
+    b.report_integrity!=="invalid"&&!b.ambiguous_intent&&!b.coverage_superseded&&
+    trendDate(b.time));
+  if(!dated.length) return null;
+  const asOf=dated.map(b=>trendDate(b.time)).sort(trendOrder).at(-1);
+  const cleanIssues=(Array.isArray(issues)?issues:[]).filter(issue=>trendIssueDate(issue));
+  const current=trendWindow(dated,cleanIssues,trendDayAdd(asOf,1-span),asOf);
+  const previous=trendWindow(dated,cleanIssues,trendDayAdd(asOf,1-2*span),trendDayAdd(asOf,-span));
+  const scope=trendScope(dated,current,previous);
+  return {asOf,current,previous,scope};
+}
+
+function trendComparison(batches,issues=[]) {
+  const periods=trendPeriods(batches,issues);
+  if(!periods) return null;
+  const {asOf,current,previous,scope}=periods;
+  const now=trendPapers(current),before=trendPapers(previous);
+  const matched=current.complete&&previous.complete&&scope.status==="matched"&&
+    trendEvidenceUsable(current.keywordEvidence.state)&&
+    trendEvidenceUsable(previous.keywordEvidence.state);
+  const terms=[...new Set([...now.keys(),...before.keys()])].map(key=>{
+    const a=now.get(key)||new Map(),b=before.get(key)||new Map();
+    const n1=a.size,n0=b.size,delta=matched?n1-n0:null;
+  return {
+      key,
+      current:{count:n1,papers:[...a.values()],state:current.dataState,
+        keywordState:current.keywordEvidence.state,recommendations:current.keywordEvidence.recommendations},
+      previous:{count:n0,papers:[...b.values()],state:previous.dataState,
+        keywordState:previous.keywordEvidence.state,recommendations:previous.keywordEvidence.recommendations},
+      delta,
+      ratePercent:matched?trendRate(n1,n0):null,
+      rateReason:!matched?"not-comparable":n0===0?"zero-previous":null,
+      small:n1<TREND_SMALL_SAMPLE||n0<TREND_SMALL_SAMPLE,
+      comparable:matched,
+      dayEnded:matched&&current.closed===true&&previous.closed===true
+    };
+  }).sort((a,b)=>b.current.count-a.current.count||b.previous.count-a.previous.count||
+    Math.abs(b.delta??0)-Math.abs(a.delta??0)||trendOrder(a.key,b.key));
+  return {asOf,current,previous,scope,terms};
+}
+
+function trendSigned(value,digits=0) {
+  if(value===null||!Number.isFinite(value)) return "—";
+  const rounded=Number(value.toFixed(digits));
+  return (rounded>0?"+":"")+rounded.toFixed(digits);
+}
+
+function trendEvidenceNote(state) {
+  if(state==="malformed") return "关键词明细损坏，可能遗漏";
+  if(state==="inconsistent") return "keyword-v3 推荐项无关键词，证据异常";
+  if(state==="missing") return "关键词明细缺失，可能遗漏";
+  if(state==="uncertain") return "历史排名器零关键词证据无法确认";
+  if(state==="unknown") return "历史关键词元数据不足，可能遗漏";
+  return "";
+}
+
+function trendCountText(count,state,keywordState) {
+  if(state==="damaged-empty") return "数据损坏或不可读，无法统计";
+  if(state==="missing") return "暂无数据";
+  const note=trendEvidenceNote(keywordState);
+  if(note) {
+    if(state==="complete"&&count===0) return "无法确认（"+note+"）";
+    return (state==="complete"?"已确认 ":"已观测 ")+count+" 篇（"+note+"）";
+  }
+  if(state==="complete"&&keywordState==="zero-recommendations") return "0 篇（无推荐论文）";
+  if(state==="complete"&&keywordState==="valid")
+    return count===0?"0 篇（已确认无命中）":count+" 篇";
+  if(state==="complete") return count+" 篇";
+  if(state==="damaged") return "已观测 "+count+" 篇（数据质量异常）";
+  if(state==="unknown") return "已观测 "+count+" 篇（无法确认）";
+  return "已观测 "+count+" 篇";
+}
+
+function trendKeywordEvidenceText(window) {
+  const value=window.keywordEvidence, c=value.counts;
+  if(value.state==="no-reports") return "无有效日报";
+  if(value.state==="zero-recommendations") return "有效日报无推荐论文（真实零推荐）";
+  if(value.state==="valid") return "逐项关键词明细完整";
+  if(value.state==="malformed") return c.malformed+" 项关键词结构损坏；已确认命中保留，但数量可能不完整";
+  if(value.state==="inconsistent") return c.inconsistent+
+    " 项 keyword-v3 推荐项的关键词数组为空；与已推荐语义冲突，不能确认命中数量";
+  if(value.state==="missing") return c.missing+" 项缺少关键词明细；已确认命中保留，但数量可能不完整";
+  if(value.state==="uncertain") return c.uncertain+
+    " 项历史排名器零关键词推荐无法确认；保留已确认命中，不能据此判断零命中";
+  return c.unknown+" 项关键词证据无法确认；不能当作零命中";
+}
+
+function trendKeywordWarning(batches,issues=[]) {
+  let bad=0;
+  for(const batch of Array.isArray(batches)?batches:[]) {
+    if(batch.coverage_superseded||batch.ambiguous_intent||
+      batch.report_integrity==="invalid") continue;
+    for(const item of Array.isArray(batch.items)?batch.items:[])
+      if(!trendEvidenceUsable(item.keyword_evidence)) bad++;
+  }
+  const dateIssues=(Array.isArray(issues)?issues:[]).filter(issue=>trendIssueDate(issue));
+  if(!bad&&!dateIssues.length) return "";
+  const parts=[];
+  if(bad) parts.push(bad+" 篇推荐论文的关键词明细缺失、损坏或无法确认");
+  const unavailable=[...new Set(dateIssues.filter(issue=>issue.code==="day_unavailable")
+    .map(issue=>issue.date))].sort(trendOrder);
+  const corrupt=dateIssues.filter(issue=>issue.code!=="day_unavailable");
+  if(corrupt.length) parts.push(corrupt.length+" 份日报损坏或不可读（无法确认缺失了哪些推荐；UTC 日期："+
+    [...new Set(corrupt.map(issue=>issue.date))].sort(trendOrder).join("、")+"）");
+  if(unavailable.length) parts.push(unavailable.length+" 个日期目录无法读取（无法确认缺失了哪些推荐；UTC 日期："+
+    unavailable.join("、")+"）");
+  return "数据质量风险："+parts.join("；")+"。旧热点图与新趋势中的关键词计数可能不完整，不能当作确定的零或增长结论。";
+}
+
+function renderTermTrends(batches,issues=[]) {
+  const report=trendComparison(batches,issues),meta=$("trendMeta"),notices=$("trendNotices"),list=$("trendList");
+  for(const node of [meta,notices,list]) node.replaceChildren();
+  if(!report) {
+    meta.append(el("p","trend-muted","暂无历史日报可供比较，历史补采不会填补当时的推荐记录。"));
+    return report;
+  }
+  meta.append(
+    el("strong",null,"统计截至 "+report.asOf+"（最新有效日报所在 UTC 日）"),
+    el("p",null,"本期 UTC："+report.current.start+" 至 "+report.current.end+
+      " · 上期 UTC："+report.previous.start+" 至 "+report.previous.end+
+      "。按日报开始时间归日，含首尾自然日；此处窗口不随浏览器日期改变。")
+  );
+  if(report.current.reportCount) {
+    const generated=report.current.generatedAt;
+    const prefix="统计截止日日报生成："+trendInstantLabel(generated)+"。";
+    if(report.current.closed===true)
+      notices.append(el("p","trend-muted",prefix+"统计截止日的 UTC 自然日已结束；以下仅反映该日报快照，不保证此后没有延迟入库或补采。"));
+    else if(report.current.closed===false)
+      notices.append(el("p","trend-warning",prefix+"统计截止日的 UTC 自然日尚未结束；本期是当前已观测数据，不是完整自然日的最终结果。"));
+    else
+      notices.append(el("p","trend-warning",prefix+"无法确认统计截止日的 UTC 自然日是否已结束，本期不能描述为完整自然日最终结果。"));
+  }
+  const describe=window=>{
+    const complete=window.days.filter(d=>d.status==="complete").length;
+    return "有日报 "+window.reportCount+" 份 · 完整 "+complete+" 天 · 不完整 "+window.incompleteDays+
+      " 天 · 未知 "+window.unknownDays+" 天 · 缺失 "+window.missingDays+" 天";
+  };
+  notices.append(el("p","trend-muted","采集覆盖（日报声明）：本期 "+describe(report.current)+
+    "；上期："+describe(report.previous)+"。"));
+  notices.append(el("p",trendEvidenceUsable(report.current.keywordEvidence.state)&&
+    trendEvidenceUsable(report.previous.keywordEvidence.state)?"trend-muted":"trend-warning",
+    "关键词证据：本期 "+trendKeywordEvidenceText(report.current)+"；上期 "+
+    trendKeywordEvidenceText(report.previous)+"。"));
+  const ai=window=>{
+    const a=window.itemAnalysis,c=a.counts;
+    const names={complete:"成功",incomplete:"失败或未完成",disabled:"明确关闭",
+      not_requested:"明确未请求",unknown:"未知状态"};
+    if(a.status==="no-reports") return "无日报，未知";
+    if(a.status==="metadata-missing") return "历史元数据不足（"+a.missingReports+" 份日报缺少逐项状态）";
+    if(a.status==="none") return "无推荐项（各有效日报均无推荐项）";
+    if(a.status==="success") return "分析成功（"+c.complete+" 项）";
+    if(a.status==="incomplete") return "有未完成项或失败（"+c.incomplete+" 项）";
+    if(a.status==="disabled") return "明确关闭（"+c.disabled+" 项）";
+    if(a.status==="not_requested") return "明确未请求（"+c.not_requested+" 项）";
+    if(a.status==="unknown") return "状态未知（"+c.unknown+" 项）";
+    if(a.status==="mixed") return "混合状态（"+TREND_ANALYSIS_KEYS.filter(key=>c[key]>0)
+      .map(key=>names[key]+" "+c[key]+" 项").join("、")+"）";
+    return "无法判定";
+  };
+  notices.append(el("p","trend-muted","AI 分析完整性（独立于词命中）：本期 "+ai(report.current)+
+    "；上期 "+ai(report.previous)+"。"));
+  notices.append(el("p",report.scope.status==="matched"?"trend-consistent":"trend-warning",
+    report.scope.message));
+  notices.append(el("p","trend-muted","查询回溯窗口长度：本期 "+
+    trendWindowLengthText(report.current)+"；上期 "+trendWindowLengthText(report.previous)+"。"));
+  notices.append(el("p","trend-muted","查询时间口径：本期 "+trendTimeText(report.current)+
+    "；上期 "+trendTimeText(report.previous)+"。"));
+  notices.append(el("p","trend-muted",report.scope.configurationNote));
+  const sharedWarning=trendKeywordWarning(batches,issues);
+  if(sharedWarning) notices.append(el("p","trend-warning",sharedWarning));
+  if(!report.terms.length) {
+    const anyComplete=report.current.complete||report.previous.complete;
+    const evidence=[report.current.keywordEvidence.state,report.previous.keywordEvidence.state];
+    list.append(el("p","empty",evidence.some(state=>!trendEvidenceUsable(state))
+      ?"关键词明细缺失、损坏或无法确认；不能据此判断关键词命中为零。"
+      :anyComplete
+        ?"现有完整日报中没有推荐关键词；缺失或覆盖不完整的窗口不能当作零。"
+        :"日报覆盖不足，无法判断是否存在推荐关键词。"));
+    return report;
+  }
+  for(const term of report.terms) {
+    const card=el("article","trend-term"),head=el("div","trend-term-head");
+    head.append(el("h3",null,term.key),el("span","trend-badge "+(term.comparable?"ok":"warn"),
+      term.comparable?(term.dayEnded?"覆盖/范围一致":"覆盖/范围一致，非日终"):"数据不足"));
+    const metrics=el("div","trend-metrics");
+    const metric=(label,value,cls="")=>{
+      const cell=el("div","trend-metric "+cls);
+      cell.append(el("small",null,label),el("b",null,String(value)));
+      metrics.append(cell);
+    };
+    metric(report.current.closed===true?"本期":"本期已观测",
+      trendCountText(term.current.count,term.current.state,term.current.keywordState));
+    metric("上期",trendCountText(term.previous.count,term.previous.state,term.previous.keywordState));
+    metric("绝对变化",trendSigned(term.delta),"trend-change");
+    metric("环比",term.ratePercent===null?"—":trendSigned(term.ratePercent,1)+"%","trend-change");
+    card.append(head,metrics);
+    if(term.rateReason==="zero-previous")
+      card.append(el("p","trend-note","上期为 0，不能计算环比增长率；这里只报告本期观察值。"));
+    else if(term.rateReason==="not-comparable")
+      card.append(el("p","trend-note","覆盖、研究范围或排名口径不足，不输出确定的增长结论。"));
+    if(term.small) card.append(el("p","trend-note","小样本：任一期少于 "+TREND_SMALL_SAMPLE+
+      " 篇，统计不稳定，仅作描述，不代表显著趋势。"));
+    const support=el("details","trend-support");
+    support.append(el("summary",null,"支持论文 · 本期 "+
+      trendCountText(term.current.count,term.current.state,term.current.keywordState)+" · 上期 "+
+      trendCountText(term.previous.count,term.previous.state,term.previous.keywordState)));
+    const group=(label,side)=>{
+      let heading=label;
+      const keywordBad=!trendEvidenceUsable(side.keywordState);
+      if(side.state==="damaged-empty") heading+="：数据损坏或不可读，无法统计";
+      else if(side.state==="missing") heading+="：暂无数据";
+      else if(keywordBad) heading+="（"+trendEvidenceNote(side.keywordState)+
+        "，仅列已确认命中）"+(side.papers.length?"":"：暂无已确认命中");
+      else if(side.state==="complete") heading+=side.papers.length?"":
+        side.keywordState==="zero-recommendations"?"：无推荐论文":"：无";
+      else if(side.state==="damaged") heading+="（数据质量异常，仅列已确认论文）"+
+        (side.papers.length?"":"：暂无已确认命中");
+      else if(side.state==="unknown") heading+="（历史元数据不足，仅列已确认论文）"+
+        (side.papers.length?"":"：暂无已确认命中");
+      else heading+="（覆盖不完整，仅列已观测论文）"+(side.papers.length?"":"：暂无已观测命中");
+      support.append(el("p","trend-muted",heading),
+        ...side.papers.map(p=>button(p.title+" · "+p.paperId+(p.versionNo?" v"+p.versionNo:"")+
+          (p.day?" · "+p.day:""),"trend-paper",()=>detail(p.paper))));
+    };
+    group("本期",term.current);
+    group("上期",term.previous);
+    card.append(support);
+    list.append(card);
+  }
+  return report;
+}
+
+"use strict";
+
+// Candidate generation is intentionally independent of scores, AI output and reading history.
+const discoveryStops=new Set(("a an the in on of for by to at as from using via with or and but over under beyond "+
+  "into between across through out about towards toward is are be was were been being it its our this that these "+
+  "those their which where how can could may such than more also we they present introduce demonstrate show propose "+
+  "proposed use used new novel based existing different paper work study approach method methods results experiments "+
+  "achieve achieves significant significantly performance effective improve improves better compared previous recent "+
+  "state-of-the-art provide provides has have had do does not both while without within").split(" "));
+
+function discoveryKey(value) {
+  return trendKeyword(value).replace(/[‐‑–—]/g,"-");
+}
+
+function discoveryTerms(text,emit,includeCompounds=false) {
+  if(typeof text!=="string") return;
+  const input=text.normalize("NFKC").replace(/[‐‑–—]/g,"-");
+  // Offsets refer to the displayed normalized source. Never join across punctuation.
+  const tokens=input.matchAll(/[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*|\p{Script=Han}+/gu);
+  let run=[],end=0;
+  for(const {0:raw,index} of tokens) {
+    if(!/^\s*$/.test(input.slice(end,index))) run=[];
+    end=index+raw.length;
+    if(/^\p{Script=Han}/u.test(raw)) {
+      run=[];
+      const parts=raw.split(/(?:基于|用于|面向|提出|采用|通过|本文|研究|分析|方法|的|与|和|在|了|及)/u);
+      let pos=index;
+      for(const part of parts) {
+        if(!part) continue;
+        pos=input.indexOf(part,pos);
+        if(part.length>=3&&part.length<=12) emit(part,input,pos,pos+part.length);
+        pos+=part.length;
+      }
+      continue;
+    }
+    const word=raw.toLowerCase();
+    if(word.length<2||word.length>32||discoveryStops.has(word)) {run=[];continue;}
+    if(includeCompounds&&word.includes("-")) emit(word,input,index,end);
+    if(/^(?=.*[A-Z].*[A-Z])[A-Za-z0-9-]{2,14}$/.test(raw)&&
+        !/^[A-Z][a-z]+(?:-[A-Z][a-z]+)+$/.test(raw)) emit(word,input,index,end);
+    run.push({word,index});
+    if(run.length>3) run.shift();
+    for(let size=2;size<=run.length;size++) {
+      const term=run.slice(-size).map(t=>t.word).join(" ");
+      if(term.length<=80) emit(term,input,run.at(-size).index,end);
+    }
+  }
+}
+
+function discoveryWindow(window,excluded) {
+  const papers=new Map();
+  const reports=window.days.flatMap(d=>d.batches).sort((a,b)=>
+    trendParseInstant(b.time)-trendParseInstant(a.time)||trendOrder(String(b.id),String(a.id)));
+  for(const batch of reports) for(const p of batch.items||[]) {
+    for(const term of [...(p.keywords||[]),...(p.topics||[])]) excluded.add(discoveryKey(term));
+    if(p.paper_id&&!papers.has(p.paper_id)) papers.set(p.paper_id,p);
+  }
+  const items=[...papers.values()];
+  return {items,abstracts:items.filter(p=>p.abstract?.trim()).length};
+}
+
+function discoverTerms(data,abstracts=false,watch=new Set()) {
+  const report=trendComparison(data.batches,data.issues);
+  if(!report) return null;
+  const {current,previous,scope}=report, excluded=new Set();
+  const research=data.profile?.research;
+  for(const t of research?.topics||[]) {
+    for(const key of [t.name,...t.keywords]) excluded.add(discoveryKey(key));
+  }
+  const now=discoveryWindow(current,excluded),before=discoveryWindow(previous,excluded);
+  const reasons=[];
+  if(!current.complete||!previous.complete) reasons.push("两期日报未完整覆盖或存在采集异常");
+  if(scope.status!=="matched") reasons.push(scope.message);
+  if(![current,previous].every(w=>trendEvidenceUsable(w.keywordEvidence.state)))
+    reasons.push("推荐关键词证据不足");
+  if(!now.items.length||!before.items.length) reasons.push("至少一期没有可供对照的论文");
+  if([now,before].some(w=>w.items.some(p=>!p.title?.trim()))) reasons.push("标题缺失");
+  if(abstracts&&[now,before].some(w=>w.abstracts<w.items.length)) reasons.push("摘要覆盖不全");
+  const comparable=!reasons.length;
+  const snapshot=current.closed!==true||previous.closed!==true;
+
+  // Retain only counts in the first pass. Build excerpts only for repeated or watched terms.
+  function scan(side,visit) {
+    for(const paper of side.items) {
+      const seen=new Set();
+      for(const field of abstracts?["title","abstract"]:["title"]) {
+        discoveryTerms(paper[field],(key,input,start,end)=>{
+          if(seen.has(key)||excluded.has(key)&&!watch.has(key)) return;
+          seen.add(key);
+          visit(key,paper,field,input,start,end);
+        });
+      }
+    }
+  }
+  const counts=new Map();
+  scan(now,key=>counts.set(key,(counts.get(key)||0)+1));
+  const terms=new Map();
+  for(const key of new Set([...watch,...counts.keys()])) {
+    if((counts.get(key)||0)>=2||watch.has(key))
+      terms.set(key,{key,current:[],previous:[],known:excluded.has(key)});
+  }
+  for(const [name,side] of [["current",now],["previous",before]]) {
+    scan(side,(key,paper,field,input,start,end)=>{
+      if(!terms.has(key)) return;
+      const excerpt=(start>36?"…":"")+input.slice(Math.max(0,start-36),end+48)+(end+48<input.length?"…":"");
+      terms.get(key)[name].push({paper,field,excerpt});
+    });
+  }
+  // Every matching trigram also emitted both bigrams. Equal counts in both
+  // windows therefore imply identical paper sets. Keep watched aliases visible.
+  for(const row of terms.values()) {
+    const words=row.key.split(" ");
+    if(words.length!==3||row.known||row.current.length<2) continue;
+    for(const key of [words.slice(0,2).join(" "),words.slice(1).join(" ")]) {
+      const short=terms.get(key);
+      if(short&&short.current.length===row.current.length&&short.previous.length===row.previous.length)
+        short.redundant=true;
+    }
+  }
+  const rows=[...terms.values()].filter(row=>!row.redundant||watch.has(row.key));
+  for(const row of rows) {
+    const a=row.current.length,b=row.previous.length;
+    row.delta=comparable?a-b:null;
+    row.signal=null;
+    if(comparable&&!row.known&&a>=3) {
+      if(!b) row.signal="本期新见";
+      else if(a-b>=2&&a>=2*b) row.signal="快速增长";
+    }
+  }
+  rows.sort((a,b)=>Number(!!b.signal)-Number(!!a.signal)||
+    (b.delta??0)-(a.delta??0)||b.current.length-a.current.length||trendOrder(a.key,b.key));
+  return {report,now,before,rows,comparable,snapshot,reasons};
+}
+
+"use strict";
+
+// Only regular plurals of the listed head nouns are folded. No synonym inference.
+const evolutionHeads=new Set(("network model graph encoder decoder transformer embedding "+
+  "agent benchmark representation dataset feature method system algorithm").split(" "));
+
+function evolutionKey(term,merge) {
+  const key=discoveryKey(term);
+  if(!merge||!/^[a-z0-9]+(?:[ -][a-z0-9]+)*$/.test(key)) return key;
+  const parts=key.split(/[ -]/),last=parts.at(-1);
+  if(last.endsWith("s")&&evolutionHeads.has(last.slice(0,-1)))
+    parts[parts.length-1]=last.slice(0,-1);
+  return parts.join(" ");
+}
+
+function evolutionPhase(now,before) {
+  if(now>=3&&before===0) return "萌芽";
+  if(now>=3&&now-before>=2&&now>=1.5*before) return "增长";
+  if(before>=3&&before-now>=2&&now<=0.5*before) return "衰退";
+  if(Math.min(now,before)>=3&&Math.abs(now-before)<=before*0.2) return "稳定";
+  return "观察中";
+}
+
+function evolutionSeries(data,{span=7,source="keywords",merge=true}={}) {
+  if(!["keywords","title","abstract"].includes(source)) throw RangeError("Unknown source");
+  const period=trendPeriods(data.batches,data.issues,span);
+  if(!period) return null;
+  const {current,previous,scope}=period;
+  const days=[...previous.days,...current.days].map(day=>{
+    const papers=day.batches.flatMap(b=>b.items||[]);
+    const fields=source==="keywords"?trendEvidenceUsable(trendKeywordEvidence(day.batches).state):
+      papers.every(p=>p.title?.trim()&&(source!=="abstract"||p.abstract?.trim()));
+    const complete=day.status==="complete"&&fields&&papers.every(p=>p.paper_id);
+    return {date:day.date,complete,batches:day.batches,observations:papers.length};
+  });
+  const reasons=[];
+  if(!current.complete||!previous.complete) reasons.push("日报缺失、损坏或采集不完整");
+  if(days.some(d=>!d.complete&&d.batches.length)) reasons.push("部分日期的采集或所选字段证据不完整");
+  if(scope.status!=="matched") reasons.push(scope.message);
+  if(![days.slice(0,span),days.slice(span)].every(part=>part.some(d=>d.observations)))
+    reasons.push("至少一期没有可对照的论文");
+  const comparable=!reasons.length;
+  const snapshot=current.closed!==true||previous.closed!==true;
+
+  // Traverse newest first. A paper can support multiple terms, but each term
+  // counts its ID just once per day and once per window, even across aliases.
+  function visit(callback) {
+    for(let i=days.length-1;i>=0;i--) {
+      const batches=[...days[i].batches].sort((a,b)=>trendParseInstant(b.time)-trendParseInstant(a.time)||
+        trendOrder(String(b.id),String(a.id)));
+      for(const batch of batches) for(const paper of batch.items||[]) {
+        if(!paper.paper_id) continue;
+        const emit=(raw,field,input,start,end)=>{
+          const form=discoveryKey(raw),key=evolutionKey(form,merge);
+          if(key) callback(key,form,paper,i,field,input,start,end);
+        };
+        if(source==="keywords") {
+          for(const term of paper.keywords||[]) emit(term,"关键词");
+        } else {
+          const scan=(text,field)=>discoveryTerms(text,(raw,input,start,end)=>
+            emit(raw,field,input,start,end),true);
+          scan(paper.title,"标题");
+          if(source==="abstract") scan(paper.abstract,"摘要");
+        }
+      }
+    }
+  }
+  // Do not retain excerpts or timelines for every one-off abstract phrase.
+  const eligible=new Set(),first=new Map();
+  if(source!=="keywords") {
+    visit((key,form,paper)=>{
+      if(eligible.has(key)) return;
+      if(!first.has(key)) first.set(key,paper.paper_id);
+      else if(first.get(key)!==paper.paper_id) eligible.add(key);
+    });
+    first.clear();
+  }
+  const groups=new Map();
+  visit((key,form,paper,i,field,input,start,end)=>{
+    if(source!=="keywords"&&!eligible.has(key)) return;
+    if(!groups.has(key)) groups.set(key,{key,forms:new Set(),daily:new Map(),
+      current:new Map(),previous:new Map()});
+    const group=groups.get(key);
+    group.forms.add(form);
+    if(!group.daily.has(i)) group.daily.set(i,new Map());
+    const daily=group.daily.get(i),id=paper.paper_id;
+    if(daily.has(id)) return;
+    const snippet=input?(start>34?"…":"")+input.slice(Math.max(0,start-34),end+44)+
+      (end+44<input.length?"…":""):form;
+    const hit={paper,field,form,snippet,date:days[i].date};
+    daily.set(id,hit);
+    const side=i<span?group.previous:group.current;
+    if(!side.has(id)) side.set(id,hit);
+  });
+  const rows=[];
+  for(const group of groups.values()) {
+    const now=group.current.size,before=group.previous.size;
+    if(source!=="keywords"&&Math.max(now,before)<2) continue;
+    const forms=[...group.forms].sort(trendOrder);
+    const phase=comparable?evolutionPhase(now,before):"证据不足";
+    rows.push({...group,forms,label:forms.includes(group.key)?group.key:forms[0],
+      now,before,phase,delta:comparable?now-before:null,
+      days:days.map((d,i)=>group.daily.get(i)?.size??(d.complete?0:null))});
+  }
+  const order=["增长","萌芽","稳定","衰退","观察中","证据不足"];
+  rows.sort((a,b)=>order.indexOf(a.phase)-order.indexOf(b.phase)||
+    (b.delta??0)-(a.delta??0)||b.now-a.now||b.before-a.before||trendOrder(a.key,b.key));
+  return {period,days,rows,comparable,snapshot,reasons,span,source,merge};
+}
+
+function evolutionLead(row) {
+  if(row.phase!=="增长"&&row.phase!=="萌芽") return null;
+  const fresh=[...row.current.values()].filter(h=>!row.previous.has(h.paper.paper_id));
+  const topics=new Map();
+  for(const hit of fresh) for(const topic of new Set(hit.paper.topics||[])) {
+    const name=topic.trim();
+    if(!name||evolutionKey(name,true)===row.key) continue;
+    topics.set(name,(topics.get(name)||0)+1);
+  }
+  const best=[...topics].sort((a,b)=>b[1]-a[1]||trendOrder(a[0],b[0]))[0];
+  const related=best&&best[1]>=2;
+  const hits=related?fresh.filter(h=>h.paper.topics.includes(best[0])):fresh;
+  const question=related?"新增命中中有 "+best[1]+" 篇也归入「"+best[0]+"」。在这个方向，"+
+    row.label+" 的效果能否在相同数据集和基线上复现？":
+    "有 "+fresh.length+" 篇本期命中论文未在上期命中。比较它们的任务与评价指标，"+
+    row.label+" 在哪些场景下值得做对照实验？";
+  return {question,hits:hits.slice(0,2)};
+}
+
+"use strict";
+
+const evolutionState={span:7,source:"keywords",merge:true,key:"",label:"",filter:"",limit:12};
+
+function evolutionPaper(hit) {
+  const p=hit.paper;
+  const entry=el("div","discover-proof");
+  entry.append(el("span","discover-muted",hit.date+" · "+p.paper_id+(p.version_no?" v"+p.version_no:"")),
+    button(p.title,null,()=>detail({...p,day:hit.date})),el("p",null,hit.field+" · "+hit.snippet));
+  return entry;
+}
+
+function evolutionChart(box,result,row) {
+  const {days,span}=result;
+  const chart=el("div","ev-chart"),readout=el("div","ev-readout");
+  const max=Math.max(1,...row.days);
+  const controls=[],selector=el("select","outline ev-date");
+  selector.setAttribute("aria-label","按日期查看命中论文");
+  selector.append(el("option",null,"按日期查看论文"));
+  selector.onchange=()=>{
+    if(selector.selectedIndex>0) choose(selector.selectedIndex-1);
+    else {
+      readout.replaceChildren();
+      for(const b of controls) b.setAttribute("aria-pressed","false");
+    }
+  };
+  function choose(i) {
+    for(const [n,b] of controls.entries()) b.setAttribute("aria-pressed",String(n===i));
+    selector.selectedIndex=i+1;
+    const hits=row.daily.get(i);
+    readout.replaceChildren(el("strong",null,controls[i].title));
+    if(hits) for(const hit of hits.values()) readout.append(evolutionPaper(hit));
+  }
+  for(const [i,d] of days.entries()) {
+    const count=row.days[i],b=button("",i<span?"ev-old":"ev-now",()=>choose(i));
+    b.title=d.date+" · "+(count===null?"数据不足":(d.complete?"":"已确认 ")+count+" 篇"+
+      (d.complete?"":"（数据不全）"));
+    selector.append(el("option",null,b.title));
+    b.setAttribute("aria-label",b.title);
+    b.setAttribute("aria-pressed","false");
+    const image=svg("svg",{viewBox:"0 0 10 100",preserveAspectRatio:"none","aria-hidden":true});
+    const h=count?Math.max(4,90*count/max):3;
+    if(!d.complete) image.append(svg("rect",{x:1,y:4,width:8,height:96,class:"ev-gap"}));
+    if(count!==null) image.append(svg("rect",{x:0,y:100-h,width:10,height:h,fill:"currentColor"}));
+    b.append(image);
+    chart.append(b);
+    controls.push(b);
+  }
+  const axis=el("div","ev-axis");
+  for(const w of [result.period.previous,result.period.current])
+    axis.append(el("span",null,w.start.slice(5)+" — "+w.end.slice(5)));
+  box.append(el("h3",null,"每日命中 · 最高 "+Math.max(...row.days)+" 篇"),chart,axis,
+    el("p","discover-muted","灰蓝为上期，绿色为本期，虚线框表示数据不全。点击日期查看论文。同一论文可跨日出现，期内按 ID 去重。"),
+    selector,readout);
+}
+
+function evolutionDetail(box,result,row) {
+  box.replaceChildren();
+  const heading=el("div","ev-heading");
+  heading.append(el("h2",null,row.label),el("strong","discover-signal",
+    (result.snapshot&&result.comparable?"快照 · ":"")+row.phase));
+  box.append(heading);
+  if(row.forms.length>1) box.append(el("p","discover-muted","已归并 "+row.forms.join(" / ")));
+  const metrics=el("div","ev-metrics");
+  for(const [label,n] of [["上期",row.before],["本期",row.now],["净增",row.delta]]) {
+    const metric=el("div");
+    metric.append(el("span",null,label+"（篇）"),el("strong",null,n===null?"—":label==="净增"?
+      trendSigned(n):result.comparable?String(n):n?"≥"+n:"—"));
+    metrics.append(metric);
+  }
+  box.append(metrics);
+  if(result.comparable&&Math.min(row.before,row.now)<5)
+    box.append(el("p","discover-muted","小样本 · 至少一期不足 5 篇，建议先核对论文。"));
+  evolutionChart(box,result,row);
+  const lead=evolutionLead(row);
+  if(lead) {
+    const opportunity=el("div","ev-lead");
+    opportunity.append(el("strong",null,"潜在研究机会 · 待验证"),el("p",null,lead.question));
+    for(const hit of lead.hits)
+      opportunity.append(button(hit.paper.title,null,()=>detail({...hit.paper,day:hit.date})));
+    box.append(opportunity);
+  }
+  for(const [label,hits] of [["本期",row.current],["上期",row.previous]]) {
+    const group=el("details");
+    group.append(el("summary",null,label+"论文依据 · "+(hits.size?hits.size+" 篇":
+      result.comparable?"0 篇":"暂无确认命中")));
+    group.ontoggle=()=>{
+      if(group.open&&group.childElementCount===1)
+        for(const h of hits.values()) group.append(evolutionPaper(h));
+    };
+    box.append(group);
+  }
+}
+
+function renderEvolution(root) {
+  const s=evolutionState;
+  const result=evolutionSeries(data,s);
+  const head=el("div","panel discover-intro");
+  const title=el("div","ev-heading"),ranges=el("div","discover-line");
+  function change(values) {
+    Object.assign(s,{filter:"",limit:12},values);
+    renderDiscovery();
+  }
+  for(const span of [7,30]) {
+    const b=button(span+" 天",s.span===span?"primary":"outline",()=>change({span}));
+    b.setAttribute("aria-pressed",String(s.span===span));
+    ranges.append(b);
+  }
+  title.append(el("h2",null,"研究热点演化"),ranges);
+  const tools=el("div","ev-tools"),source=el("select","outline");
+  source.setAttribute("aria-label","分析来源");
+  for(const [key,text] of [["keywords","日报关键词"],["title","论文标题"],["abstract","标题与摘要"]]) {
+    const option=el("option",null,text);
+    option.value=key;
+    source.append(option);
+  }
+  source.value=s.source;
+  source.onchange=()=>change({source:source.value,key:""});
+  const merge=el("label","discover-line"),box=el("input");
+  box.type="checkbox";
+  box.checked=s.merge;
+  box.onchange=()=>change({merge:box.checked,key:evolutionKey(s.label,box.checked)});
+  merge.append(box,el("span",null,"归并近似词"));
+  tools.append(source,merge);
+  head.append(title,tools);
+  root.append(head);
+  if(!result) {
+    head.append(el("p",null,"暂无可分析的日常采集记录，历史补采不参与热点演化。"));
+    return;
+  }
+  const windows=el("div","discover-periods");
+  for(const [label,w,offset] of [["上期",result.period.previous,0],["本期",result.period.current,s.span]]) {
+    const div=el("div");
+    const coverage=result.days.slice(offset,offset+s.span).filter(d=>d.complete).length;
+    div.append(el("strong",null,label+" · "+w.start+" 至 "+w.end),
+      el("p",null,coverage+"/"+s.span+" 天数据完整"));
+    windows.append(div);
+  }
+  head.append(windows);
+  if(!result.comparable) head.append(el("p","trend-warning","仅列已确认命中，暂停分期、净增和研究机会推荐。"+
+    result.reasons.join("。")+"。破折号表示无法确认。"));
+  if(result.snapshot) head.append(el("p","discover-muted","截止日尚未结束或无法确认，结果仅代表日报生成时的快照。"));
+  const rules=el("details");
+  rules.append(el("summary",null,"如何判定阶段与研究机会？"),
+    el("p",null,"按最新采集日向前比较两个相邻的 UTC 周期。按论文 ID 去重，每期保留最后一次命中的版本。标题和摘要用新词规则取词并保留连字符复合词，任一期至少命中两篇才列出。这里统计所有命中版本，可能与只看最新版本的新词排行不同。"),
+    el("p",null,"萌芽：上期零篇，本期至少 3 篇。增长：本期至少 3 篇、增加至少 2 篇且增幅至少 50%。衰退：上期至少 3 篇、减少至少 2 篇且降幅至少 50%。稳定：两期均至少 3 篇且变化不超过上期的 20%。其余为观察中。"),
+    el("p",null,"归并仅处理英文连字符与空格、部分常见术语末尾的规则复数。关闭可核对原词。增长或萌芽时，从新增命中论文的共同主题或任务提出待验证问题。"),
+    el("p",null,"篇数受推荐量、阈值和研究设置影响。日报未记录全部配置，个人推荐库中的变化不能代表全领域趋势。"));
+  head.append(rules);
+  if(!result.rows.length) {
+    root.append(el("p","panel discover-card","暂无符合条件的词。可切换分析来源或积累更多日报。"));
+    return;
+  }
+  const layout=el("div","ev-layout"),side=el("div","panel ev-side"),content=el("div","panel ev-detail");
+  const filter=el("select","outline");
+  filter.setAttribute("aria-label","筛选阶段");
+  const phases=[...new Set(result.rows.map(r=>r.phase))];
+  for(const phase of ["",...phases]) {
+    const n=phase?result.rows.filter(r=>r.phase===phase).length:result.rows.length;
+    const o=el("option",null,(phase||"全部阶段")+" · "+n);
+    o.value=phase;filter.append(o);
+  }
+  if(!phases.includes(s.filter)) s.filter="";
+  filter.value=s.filter;
+  filter.onchange=()=>change({filter:filter.value,key:""});
+  side.append(filter);
+  const rows=result.rows.filter(r=>!s.filter||r.phase===s.filter);
+  const match=rows.find(r=>r.key===s.key);
+  const selected=match||rows[0];
+  if(s.key&&!match) head.append(el("p","trend-warning",
+    "当前范围内没有符合条件的「"+s.label+"」，已切换到「"+selected.label+"」。"));
+  s.key=selected.key;
+  const buttons=[];
+  function focusRow(row) {
+    s.key=row.key;
+    s.label=row.label;
+    for(const [b,key] of buttons) b.setAttribute("aria-pressed",String(key===s.key));
+    evolutionDetail(content,result,row);
+  }
+  const list=el("div","ev-list");
+  function addRows(from,to) {
+    for(const row of rows.slice(from,to)) {
+      const b=button("","ev-row",()=>focusRow(row));
+      b.append(el("strong",null,row.label),el("span",null,row.phase+
+        (row.delta===null?"":" · "+trendSigned(row.delta))));
+      b.setAttribute("aria-pressed",String(row.key===s.key));
+      list.append(b);
+      buttons.push([b,row.key]);
+    }
+  }
+  s.limit=Math.max(s.limit,rows.indexOf(selected)+1);
+  addRows(0,s.limit);
+  side.append(list);
+  const more=button("显示更多","outline",()=>{
+    addRows(s.limit,s.limit+12);
+    s.limit+=12;
+    more.hidden=s.limit>=rows.length;
+  });
+  more.hidden=s.limit>=rows.length;
+  side.append(more);
+  content.setAttribute("aria-live","polite");
+  layout.append(side,content);
+  root.append(layout);
+  focusRow(selected);
+  const chosen=buttons[rows.indexOf(selected)][0];
+  if(chosen.offsetTop+chosen.offsetHeight>list.clientHeight)
+    list.scrollTop=chosen.offsetTop;
+}
+
+"use strict";
+
+let evolutionOpen=false;
+let discoveryAbstracts=false,discoveryFollowing=false,discoveryLimit=20;
+let discoveryWatch=null,discoverySaving=false,discoveryAvailable=false;
+const watchStore=key=>"researchgraph.watch."+key;
+
+function loadDiscoveryWatch() {
+  const values=live?data.watch:JSON.parse(localStorage.getItem(watchStore(data.key))||"[]");
+  if(!Array.isArray(values)||values.length>100||
+     values.some(t=>typeof t!=="string"||!t.trim()||t.length>80)) throw Error();
+  return new Set(values);
+}
+
+async function toggleDiscovery(key,enabled) {
+  if(discoverySaving) return;
+  discoverySaving=true;
+  try {
+    if(live) {
+      data.watch=(await api("watch",{term:key,enabled})).watch;
+    } else {
+      const next=loadDiscoveryWatch();
+      if(enabled) next.add(key); else next.delete(key);
+      if(next.size>100) throw Error();
+      localStorage.setItem(watchStore(data.key),JSON.stringify([...next]));
+    }
+    discoveryWatch=loadDiscoveryWatch();
+    if(page==="discover") renderDiscovery();
+  } catch(err) {
+    $("discovery-error").textContent=live?err.message:"关注未保存，请检查浏览器存储权限和 100 个词的上限。";
+  } finally {discoverySaving=false;}
+}
+
+function discoveryCard(row,rank,result) {
+  const card=el("article","panel discover-card"), head=el("div","discover-line");
+  const label=el("div","discover-line");
+  if(rank) label.append(el("span","discover-rank",String(rank).padStart(2,"0")));
+  label.append(el("h3",null,row.key));
+  if(row.signal) label.append(el("strong","discover-signal",(result.snapshot?"快照 · ":"")+row.signal));
+  else if(row.known) label.append(el("span","discover-muted","已在主题或关键词中"));
+  const watched=discoveryWatch.has(row.key);
+  const toggle=button(watched?"取消关注":"＋ 关注","outline",()=>toggleDiscovery(row.key,!watched));
+  toggle.setAttribute("aria-label",(watched?"取消关注 ":"关注 ")+row.key);
+  toggle.disabled=!discoveryAvailable;
+  head.append(label,toggle);
+  const metrics=el("div","discover-line discover-stats");
+  for(const [title,group] of [["本期",row.current],["上期",row.previous]]) {
+    const text=group.length?group.length+" 篇":result.comparable?"0 篇":"暂无确认命中";
+    metrics.append(el("span",null,title+(result.comparable?" ":"已见 ")+text));
+  }
+  if(result.comparable) {
+    metrics.append(el("strong",null,"变化 "+trendSigned(row.delta)+" 篇"));
+    if(row.current.length<5||row.previous.length<5) metrics.append(el("span","discover-muted","小样本"));
+  }
+  card.append(head,metrics);
+  if(!row.current.length&&!row.previous.length) {
+    card.append(el("p","discover-muted","当前范围内没有可展示的命中。"));
+    return card;
+  }
+  const details=el("details"), summary=el("summary",null,"查看论文依据");
+  details.append(summary);
+  details.ontoggle=()=>{
+    if(!details.open||details.childElementCount>1) return;
+    for(const [name,group] of [["本期",row.current],["上期",row.previous]]) {
+      for(const {paper,field,excerpt} of group) {
+        const entry=el("div","discover-proof");
+        entry.append(el("span","discover-muted",name+" · "+paper.day+" · "+paper.paper_id+
+          (paper.version_no?" v"+paper.version_no:"")),button(paper.title,null,()=>detail(paper)),
+          el("p",null,(field==="title"?"标题":"摘要")+" · "+excerpt));
+        details.append(entry);
+      }
+    }
+  };
+  card.append(details);
+  return card;
+}
+
+function renderDiscovery() {
+  const root=$("discover");
+  root.replaceChildren();
+  const error=el("p","trend-warning");
+  error.id="discovery-error";
+  error.setAttribute("role","status");
+  try {
+    discoveryWatch=loadDiscoveryWatch();
+    discoveryAvailable=true;
+  } catch {
+    discoveryWatch=new Set();
+    discoveryAvailable=false;
+    error.textContent="关注列表无法读取，已暂停保存。请检查本地存储权限。";
+  }
+  const tabs=el("div","discover-line discover-controls");
+  for(const [title,active] of [["新词排行",false],["热点演化",true]]) {
+    const tab=button(title,evolutionOpen===active?"primary":"outline",()=>{
+      evolutionOpen=active;
+      renderDiscovery();
+    });
+    tab.setAttribute("aria-pressed",String(evolutionOpen===active));
+    tabs.append(tab);
+  }
+  root.append(tabs);
+  if(evolutionOpen) {
+    root.append(error);
+    return renderEvolution(root);
+  }
+  const result=discoverTerms(data,discoveryAbstracts,discoveryWatch);
+  const intro=el("div","panel discover-intro");
+  const top=el("div","discover-line");
+  top.append(el("h2",null,"新兴研究热点"));
+  const label=el("label","discover-line"), box=el("input");
+  box.type="checkbox";
+  box.checked=discoveryAbstracts;
+  box.onchange=()=>{discoveryAbstracts=box.checked;discoveryLimit=20;renderDiscovery();};
+  label.append(box,el("span",null,"同时分析摘要"));
+  top.append(label);
+  intro.append(top);
+  root.append(intro,error);
+  if(!result) {
+    intro.append(el("p",null,"暂无可分析的日常采集记录，历史补采仅在论文库和日报中展示。"));
+  } else {
+    const {current,previous}=result.report;
+    const periods=el("div","discover-periods");
+    for(const [name,w,side] of [["本期",current,result.now],["上期",previous,result.before]]) {
+      const period=el("div");
+      period.append(el("strong",null,name+" · "+w.start+" 至 "+w.end),
+        el("p",null,w.days.filter(d=>d.status==="complete").length+"/7 天完整 · "+
+          (side.items.length?side.items.length+" 篇 · 摘要 "+side.abstracts+"/"+side.items.length:
+            w.complete?"无推荐论文":"暂无可用论文")));
+      periods.append(period);
+    }
+    intro.append(periods);
+    if(result.reasons.length) intro.append(el("p","trend-warning",
+      "仅列出已观测候选，不判断增长。"+result.reasons.join("。")));
+    if(result.snapshot) intro.append(el("p","discover-muted","截止自然日尚未结束或无法确认，仅代表生成时的快照。"));
+  }
+  const rules=el("details");
+  rules.append(el("summary",null,"这些词是怎么选出来的？"),
+    el("p",null,"以最新日报的采集开始日为准，按 UTC 比较相邻两个 7 天。每期每个论文 ID 只取最后一次收录的版本，重复出现只算一篇。"),
+    el("p",null,"从标题和可选摘要中提取英文二至三词短语、缩写和中文片段，排除两期已有的主题与关键词"+
+      (live?"及当前研究设置中的同名词。":"。静态页面无法识别未命中的配置词。")+"两期命中论文都相同时，优先展示三词短语。分词可能有误，请查看原文。"),
+    el("p",null,"本期至少 2 篇才上榜。至少 3 篇且上期为零标为「本期新见」；至少 3 篇、净增至少 2 篇且达到上期两倍标为「快速增长」。先列这两类，再按净增、本期篇数和词名排序。任一期不足 5 篇提示小样本。"),
+    el("p",null,"仅反映个人推荐库的篇数变化，样本量和推荐门槛变化都可能影响结果，不能推断全领域热度。关注仅保存在"+
+      (live?"本地工作台":"当前浏览器")+"，不改变采集设置。"));
+  intro.append(rules);
+  const rows=result?.rows||[];
+  const candidates=rows.filter(row=>!row.known&&!row.redundant&&row.current.length>=2);
+  const controls=el("div","discover-line discover-controls");
+  for(const [text,mode] of [["候选排行 · "+candidates.length,false],["我的关注 · "+discoveryWatch.size,true]]) {
+    const b=button(text,discoveryFollowing===mode?"primary":"outline",()=>{
+      discoveryFollowing=mode;discoveryLimit=20;renderDiscovery();
+    });
+    b.setAttribute("aria-pressed",String(discoveryFollowing===mode));
+    controls.append(b);
+  }
+  root.append(controls);
+  const list=discoveryFollowing?(result?rows.filter(row=>discoveryWatch.has(row.key)):
+    [...discoveryWatch].map(key=>({key,current:[],previous:[]}))):candidates;
+  if(!list.length) root.append(el("p","panel discover-card",discoveryFollowing?
+    "在候选排行中点击「＋ 关注」，即可在这里持续查看。":"暂未发现至少两篇论文共同提及的新词。可尝试分析摘要或积累更多日报。"));
+  for(const [i,row] of list.slice(0,discoveryLimit).entries())
+    root.append(discoveryCard(row,discoveryFollowing?0:i+1,result||{comparable:false}));
+  if(list.length>discoveryLimit) root.append(button("再看 20 个","outline",()=>{discoveryLimit+=20;renderDiscovery();}));
+}
+
+"use strict";
+
+// One paper per arXiv ID, in newest recommendation order. Never copy a raw paper into an export.
+const facets = [
+  ["author","authors","署名"], ["topic","topics","主题"], ["keyword","keywords","关键词"]
+];
+
+function graphData(items, fictional) {
+  const nodes=new Map(), edges=[];
+  for(const p of items) {
+    const source="paper:"+p.paper_id;
+    if(nodes.has(source)) continue;
+    nodes.set(source,{id:source,type:"paper",label:p.title,version:p.version_no??null,day:p.day});
+    for(const [type,field] of facets) {
+      for(const label of new Set(p[field])) {
+        if(!label) continue;
+        const target=type+":"+label;
+        if(!nodes.has(target)) nodes.set(target,{id:target,type,label});
+        edges.push({source,target,type});
+      }
+    }
+  }
+  return {schema:"researchgraph/1",demo:fictional,nodes:[...nodes.values()],edges};
+}
+
+// A missing report is not a measured zero. Multiple runs of the same paper count once per term/day.
+function termWeek(history,issues=[]) {
+  if(!history.length) return [];
+  const end=Date.parse(history[0].time.slice(0,10));
+  const days=Array.from({length:7},(_,i)=>({
+    date:new Date(end-(6-i)*86400000).toISOString().slice(0,10),
+    observed:false, partial:false, evidenceIssue:false, terms:new Map()
+  }));
+  for(const batch of history) {
+    const day=days.find(d=>d.date===batch.time.slice(0,10));
+    if(!day) continue;
+    day.observed=true;
+    if(batch.collection_status?batch.collection_status!=="complete":batch.incomplete) day.partial=true;
+    if(!trendEvidenceUsable(trendKeywordEvidence([batch]).state)) day.evidenceIssue=true;
+    for(const p of batch.items) for(const term of p.keywords) {
+      if(!day.terms.has(term)) day.terms.set(term,new Set());
+      day.terms.get(term).add(p.paper_id);
+    }
+  }
+  for(const issue of issues) {
+    const day=days.find(entry=>entry.date===issue.date);
+    if(day) day.partial=true;
+  }
+  return days;
+}
+
+function trendHotspotValue(day,term) {
+  if(!day.observed) return null;
+  const count=day.terms.get(term)?.size||0;
+  return day.evidenceIssue&&count===0?null:count;
+}
+
+function authorMatches(items,center) {
+  const names=new Set(center.authors);
+  return items.filter(p=>p.paper_id!==center.paper_id).map(p=>({
+    paper:p,authors:[...new Set(p.authors.filter(name=>names.has(name)))]
+  })).filter(e=>e.authors.length)
+    .sort((a,b)=>b.authors.length-a.authors.length||b.paper.score-a.paper.score||
+      a.paper.paper_id.localeCompare(b.paper.paper_id));
+}
+
+function exportGraph() {
+  const blob=new Blob([JSON.stringify(graphData(papers,demo),null,2)],{type:"application/json"});
+  const link=el("a");
+  link.href=URL.createObjectURL(blob);
+  link.download="ResearchGraph-"+(demo?"demo-":"")+"graph.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+
+function hotspots() {
+  const issues=typeof data!=="undefined"&&Array.isArray(data.issues)?data.issues:[];
+  const quality=trendKeywordWarning(batches,issues),qualityBox=$("hotspotQuality");
+  if(qualityBox) { qualityBox.hidden=!quality; qualityBox.textContent=quality; }
+  const regular=batches.filter(b=>!b.archive_day&&b.report_integrity!=="invalid"&&
+    !b.ambiguous_intent&&!b.coverage_superseded);
+  const active=regular.length===batches.length?papers:
+    [...new Map(regular.flatMap(b=>b.items).reverse().map(p=>[p.paper_id,p])).values()];
+  const terms=hotTerms(active), days=termWeek(regular,issues), box=$("hotspots");
+  box.replaceChildren();
+  if(!days.length||!terms.length) return box.append(el("p","empty","暂无匹配的关键词。"));
+  $("weekLabel").textContent=days[0].date+" 至 "+days[6].date.slice(5)+" · UTC";
+  for(const [term,n] of terms.slice(0,12)) {
+    const b=button("","term",()=>{
+      page="all";
+      exactTerm=term;
+      $("progress").value=$("topic").value="";
+      $("search").value=term;
+      index=0;
+      render();
+      $("count").scrollIntoView({block:"center"});
+    });
+    const series=el("span","series");
+    const values=days.map(d=>trendHotspotValue(d,term));
+    const max=Math.max(1,...values);
+    days.forEach((d,i)=>{
+      const count=values[i], uncertain=d.observed&&d.evidenceIssue&&count===null;
+      const label=count===null?(uncertain?"?":"–"):String(count)+(d.partial||d.evidenceIssue?"*":"");
+      const cell=el("span",null,label);
+      cell.title=d.date+" · "+(count===null
+        ?(uncertain?"关键词证据不完整，不能确认零命中":"无日报")
+        :count+" 篇"+(d.evidenceIssue?"（仅已确认命中，关键词证据可能不完整）":d.partial?"（不完整）":""));
+      cell.setAttribute("aria-label",cell.title);
+      const bar=el("i");
+      bar.style.height=(17*count/max)+"px";
+      cell.append(bar);
+      series.append(cell);
+    });
+    b.append(el("span",null,term),el("b",null,n+" 篇"),series);
+    box.append(b);
+  }
+}
+
+function researchGraph() {
+  hotspots();
+  renderTermTrends(batches,typeof data!=="undefined"&&Array.isArray(data.issues)?data.issues:[]);
+  const select=$("focus");
+  if(!select.options.length) for(const p of papers) select.add(new Option(p.title,p.paper_id));
+  select.disabled=$("relationMode").disabled=$("exportGraph").disabled=!papers.length;
+  select.onchange=$("relationMode").onchange=drawNetwork;
+  $("exportGraph").onclick=exportGraph;
+  drawNetwork();
+}
+
+function refocusGraph(id) {
+  if($("dialog").open) $("dialog").close();
+  if(page!=="graph") switchPage("graph");
+  $("focus").value=id;
+  drawNetwork();
+  $("focus").focus();
+}
+
+function facetDetail(node,offset=0) {
+  const [,field,name]=facets.find(([type])=>type===node.type);
+  const matches=papers.filter(p=>p[field].includes(node.label));
+  const body=el("div","facet-list");
+  for(const p of matches.slice(offset,offset+10)) {
+    body.append(button(p.title,"paper",()=>refocusGraph(p.paper_id)));
+  }
+  const prev=button("上一页","outline",()=>facetDetail(node,offset-10));
+  const next=button("下一页","outline",()=>facetDetail(node,offset+10));
+  prev.disabled=!offset;
+  next.disabled=offset+10>=matches.length;
+  const nav=el("div","spread");
+  if(matches.length>10) nav.append(prev,el("small",null,(1+offset/10)+" / "+Math.ceil(matches.length/10)),next);
+  modal(name+" · "+matches.length+" 篇",el("h2",null,node.label),
+    el("p","hint",(field==="authors"?"同名作者可能是不同的人。":"")+"选择一篇论文设为中心。"),body,nav);
+}
+
+function drawNetwork() {
+  const center=library.get($("focus").value), list=$("neighbors");
+  list.replaceChildren();
+  $("canvasWrap").hidden=!center;
+  const byName=$("relationMode").value==="author";
+  const edges=!center?[]:byName?authorMatches(papers,center):relatedPapers(papers,center);
+  const shown=edges.slice(0,6);
+  $("relationCount").textContent="展示 "+shown.length+" / "+edges.length+" 篇";
+  $("method").textContent=byName?"按共同署名数、推荐得分排序。同名作者可能是不同的人。":
+    "按共同关键词数、共同主题数、推荐得分排序。最多展示 6 篇。";
+  if(!center) return list.append(el("p","empty","还没有论文。"));
+  const items=[center,...shown.map(e=>e.paper)];
+  const graph=graphData(items,demo);
+  const counts=new Map();
+  for(const e of graph.edges) counts.set(e.target,(counts.get(e.target)||0)+1);
+  const groups=facets.map(([type])=>graph.nodes.filter(n=>n.type===type)
+    .sort((a,b)=>counts.get(b.id)-counts.get(a.id)));
+  const [authors,subjects,terms]=groups;
+  const tags=[...subjects,...terms].sort((a,b)=>counts.get(b.id)-counts.get(a.id));
+  // Keep the most shared labels visible and allow paging through every high-author-count paper.
+  let a=0,t=0;
+  function redraw() {
+    const visible=[...authors.slice(a,a+7),...tags.slice(t,t+7)];
+    const positions=graph.nodes.filter(n=>n.type==="paper");
+    positions.forEach((n,i)=>{n.rank=i;});
+    const ordered=positions.slice(1);
+    ordered.splice(Math.floor(ordered.length/2),0,positions[0]);
+    drawCanvas(ordered,visible,graph.edges,center.paper_id);
+    for(const [id,arr,start,label] of [["moreAuthors",authors,a,"署名"],["moreTags",tags,t,"主题与关键词"]]) {
+      const b=$(id);
+      b.hidden=arr.length<=7;
+      b.textContent=label+" "+(1+start/7)+"/"+Math.ceil(arr.length/7)+" ›";
+    }
+  }
+  $("moreAuthors").onclick=()=>{a=a+7>=authors.length?0:a+7;redraw();};
+  $("moreTags").onclick=()=>{t=t+7>=tags.length?0:t+7;redraw();};
+  redraw();
+  if(!shown.length) list.append(el("p","empty",byName?"没有其他论文包含相同署名。":"没有其他论文命中相同的关键词或主题。"));
+  shown.forEach(({paper:p,terms,topics,authors},i)=>{
+    const box=el("div","neighbor"), body=el("div");
+    const reasons=[];
+    if(authors?.length) reasons.push("署名 · "+authors.join(" / "));
+    if(terms?.length) reasons.push("关键词 · "+terms.join(" / "));
+    if(topics?.length) reasons.push("主题 · "+topics.join(" / "));
+    body.append(button(p.title,"paper",()=>detail(p)),el("p",null,reasons.join("　")));
+    box.append(el("b",null,String(i+1).padStart(2,"0")),body,
+      button("设为中心","recenter",()=>refocusGraph(p.paper_id)));
+    list.append(box);
+  });
+}
+
+"use strict";
+
+function drawCanvas(ordered,visible,edges,focusId) {
+  const host=$("network"), plane=el("div","plane");
+  const width=760, height=448;
+  const lines=svg("svg",{width,height,"aria-hidden":true});
+  plane.append(lines);
+  host.replaceChildren(plane);
+  const points=new Map(), links=[];
+  const columns=[visible.filter(n=>n.type==="author"),ordered,visible.filter(n=>n.type!=="author")];
+  const names={author:"署名",topic:"主题",keyword:"关键词",paper:"论文"};
+  columns.forEach((column,i)=>column.forEach((node,j)=>{
+    const current=node.id==="paper:"+focusId;
+    const label=current?"中心论文":names[node.type]+(node.rank?" "+String(node.rank).padStart(2,"0"):"");
+    const b=button("","vertex "+node.type+(current?" central":""),()=>{
+      if(node.type==="paper") detail(library.get(node.id.slice(6)));
+      else facetDetail(node);
+    });
+    b.title=label+" · "+node.label;
+    b.setAttribute("aria-label",b.title);
+    b.append(el("small",null,label),el("span",null,node.label));
+    plane.append(b);
+    const point={b,x:[110,380,650][i],y:height/2+(j-(column.length-1)/2)*60};
+    points.set(node.id,point);
+    b.onmouseenter=()=>highlight(node.id);
+    b.onfocus=()=>{
+      highlight(node.id);
+      if(b.matches(":focus-visible")) {
+        host.scrollLeft=host.scrollTop=0;
+        dx=(width/2-point.x)*scale;
+        dy=(height/2-point.y)*scale;
+        transform();
+      }
+    };
+    b.onblur=b.onmouseleave=()=>highlight(null);
+  }));
+  for(const e of edges) {
+    if(!points.has(e.target)) continue;
+    const line=svg("path",{class:"wire "+e.type});
+    lines.append(line);
+    links.push({...e,line});
+  }
+  function highlight(id) {
+    const adjacent=new Set([id]);
+    for(const e of links) {
+      const hit=e.source===id||e.target===id;
+      e.line.classList.toggle("lit",hit);
+      e.line.classList.toggle("dim",!!id&&!hit);
+      if(hit) {adjacent.add(e.target);adjacent.add(e.source);}
+    }
+    for(const [key,p] of points) p.b.classList.toggle("dim",!!id&&!adjacent.has(key));
+  }
+  function arrange() {
+    for(const {b,x,y} of points.values()) {
+      b.style.left=x+"px";
+      b.style.top=y+"px";
+    }
+    for(const {line,source,target} of links) {
+      const a=points.get(source), b=points.get(target), mid=(a.x+b.x)/2;
+      line.setAttribute("d",["M",a.x,a.y,"C",mid,a.y,mid,b.y,b.x,b.y].join(" "));
+    }
+  }
+  arrange();
+  const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
+  let zoom=1,dx=0,dy=0,scale=1,drag=null;
+  function transform() {
+    const base=Math.min(host.clientWidth/width,host.clientHeight/height);
+    scale=Math.max(.72,base)*zoom;
+    const limitX=Math.max(0,(width*scale-host.clientWidth)/2);
+    const limitY=Math.max(0,(height*scale-host.clientHeight)/2);
+    dx=clamp(dx,-limitX,limitX);
+    dy=clamp(dy,-limitY,limitY);
+    plane.style.transform="translate("+dx+"px,"+dy+"px) scale("+scale+")";
+    $("zoomLevel").textContent=Math.round(zoom*100)+"%";
+    $("zoomOut").disabled=zoom<=.5;
+    $("zoomIn").disabled=zoom>=2;
+  }
+  $("zoomIn").onclick=()=>{zoom=Math.min(2,zoom+.25);transform();};
+  $("zoomOut").onclick=()=>{zoom=Math.max(.5,zoom-.25);transform();};
+  $("resetGraph").onclick=()=>drawCanvas(ordered,visible,edges,focusId);
+  graphResize?.disconnect();
+  graphResize=new ResizeObserver(transform);
+  graphResize.observe(host);
+  transform();
+  let suppressClick=false;
+  plane.addEventListener("click",e=>{
+    if(suppressClick&&e.detail) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },true);
+  host.onpointerdown=e=>{
+    suppressClick=false;
+    if(!e.isPrimary||e.button!==0) return;
+    const point=[...points.values()].find(p=>p.b.contains(e.target));
+    const target=point?.b||host;
+    target.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:point?.x??dx,oy:point?.y??dy,point};
+  };
+  host.onpointermove=e=>{
+    if(drag?.id!==e.pointerId) return;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(x,y)<4) return;
+    drag.moved=true;
+    if(drag.point) {
+      drag.point.x=clamp(drag.ox+x/scale,108,width-108);
+      drag.point.y=clamp(drag.oy+y/scale,27,height-27);
+      arrange();
+    } else {
+      dx=drag.ox+x;
+      dy=drag.oy+y;
+      transform();
+    }
+  };
+  host.onpointercancel=host.onlostpointercapture=e=>{
+    if(drag?.id===e.pointerId) drag=null;
+  };
+  host.onpointerup=e=>{
+    if(drag?.id!==e.pointerId) return;
+    if(drag.moved) {
+      suppressClick=true;
+    }
+    drag=null;
+  };
+}
+let graphResize;
+
+"use strict";
+
+let session="";
+async function api(op, values={}) {
+  let response;
+  try {
+    response=await fetch("/api",{
+      method:"POST", mode:"same-origin", credentials:"omit", cache:"no-store", redirect:"error",
+      headers:{"Content-Type":"application/json","X-Session":session},
+      body:JSON.stringify({op,...values})
+    });
+  } catch {
+    const error=Error("工作台连接已中断，请刷新页面后确认任务状态。");
+    error.code="connection";
+    throw error;
+  }
+  const result=await response.json();
+  if(!response.ok) {
+    const error=Error(result.error||"操作未完成，请刷新后再试。");
+    error.code=result.code||"unknown";
+    throw error;
+  }
+  return result;
+}
+
+async function connectStudio() {
+  const hash=location.hash.slice(1);
+  if(hash) history.replaceState(null,"","/");
+  try {
+    session=hash||sessionStorage.getItem("rg.session");
+    if(hash) sessionStorage.setItem("rg.session",hash);
+  } catch {session=hash;}
+  if(!session) throw Error();
+  return api("state");
+}
+
+const progressLabels={unread:"未读",reading:"在读",read:"已读"};
+const localReading=new Map();
+function readingEntry(id) {
+  if(!localReading.has(id)) {
+    let entry;
+    if(live) entry=data.reading[id];
+    else {
+      try {entry=JSON.parse(localStorage.getItem(storageKey+".note."+id));}
+      catch {storageError();}
+    }
+    localReading.set(id,{status:"unread",note:"",saved:false,...entry});
+  }
+  return localReading.get(id);
+}
+function matchesProgress(p,value) {
+  if(!value) return true;
+  const entry=readingEntry(p.paper_id);
+  return value==="notes"?Boolean(entry.note.trim()):entry.status===value;
+}
+async function storeReading(id, patch) {
+  const value={...readingEntry(id),...patch};
+  if(live) await api("reading",{id,value});
+  else {
+    try { localStorage.setItem(storageKey+".note."+id,JSON.stringify(value)); }
+    catch { throw Error("浏览器不允许本地保存，请复制笔记后再关闭。"); }
+  }
+  localReading.set(id,value);
+}
+function readingEditor(p) {
+  const entry=readingEntry(p.paper_id);
+  const box=el("section","reading-box");
+  const row=el("div","spread"), status=el("select"), note=el("textarea");
+  status.setAttribute("aria-label","设置阅读状态");
+  for(const [value,label] of Object.entries(progressLabels)) status.add(new Option(label,value));
+  status.value=entry.status;
+  note.value=entry.note;
+  note.maxLength=8000;
+  note.placeholder="记录方法、局限或下一步想法…";
+  note.setAttribute("aria-label","个人笔记");
+  const msg=el("small","",live?"仅保存在本机":"保存在当前浏览器");
+  msg.setAttribute("role","status");
+  const saveNote=button("保存笔记","outline",async()=>{
+    saveNote.disabled=true;
+    try {
+      await storeReading(p.paper_id,{status:status.value,note:note.value});
+      msg.textContent="已保存阅读进度和笔记";
+      render();
+    } catch(err) {msg.textContent=err.message;}
+    finally {saveNote.disabled=false;}
+  });
+  const foot=el("div","spread");
+  row.append(el("strong",null,"阅读与笔记"),status);
+  foot.append(msg,saveNote);
+  box.append(row,note,foot);
+  return box;
+}
+
+function inputField(label,value,type="text",min=0,max=10000) {
+  const field=el("label","field"), input=el("input");
+  input.type=type;
+  input.value=value;
+  if(type==="number") {input.min=min;input.max=max;}
+  field.append(el("span",null,label),input);
+  return {field,input};
+}
+function choice(label,value,options) {
+  const field=el("label","field"), input=el("select");
+  for(const [key,text] of options) input.add(new Option(text,key));
+  input.value=value;
+  field.append(el("span",null,label),input);
+  return {field,input};
+}
+function words(input) {
+  return input.value.split(/[,，\n]+/).map(s=>s.trim()).filter(Boolean);
+}
+function preferences(options={}) {
+  const pref=options?.baseProfile||data.profile, r=pref.research;
+  const returnDraft=options?.returnDraft||null;
+  const continueToConfirm=Boolean(options?.continueToConfirm);
+  const editor=el("div","settings-sheet"), cards=el("div","topic-cards");
+  const list=new Map();
+  function addTopic(t={name:"",keywords:[],weight:1,role:"core",match_all:[]}) {
+    const card=el("div","topic-edit");
+    const name=inputField("方向名称",t.name), role=choice("类型",t.role,[["core","核心"],["auxiliary","辅助"]]);
+    const weight=inputField("权重",t.weight,"number",0.01,100);
+    weight.input.step="any";
+    const terms=el("textarea");
+    terms.placeholder="每行一个关键词，也可用逗号分隔";
+    terms.setAttribute("aria-label","方向关键词");
+    terms.value=t.keywords.join("\n");
+    const remove=button("移除此方向","remove",()=>{card.remove();list.delete(card);});
+    const group=el("div","form-grid");
+    group.append(name.field,role.field,weight.field);
+    card.append(group,el("small",null,"关键词"),terms,remove);
+    list.set(card,()=>({...t,name:name.input.value,role:role.input.value,
+      weight:weight.input.valueAsNumber, keywords:words(terms)}));
+    cards.append(card);
+  }
+  r.topics.forEach(addTopic);
+  const categories=inputField("arXiv 分类（逗号分隔）",r.categories.join(", "));
+  const days=inputField("回溯天数",r.lookback_days,"number",1,3650);
+  const max=inputField("采集上限",r.max_results,"number",1,10000);
+  const top=inputField("推荐篇数",r.top_k,"number",1,10000);
+  const threshold=inputField("最低得分",r.min_score,"number");
+  threshold.input.step="any";
+  const core=choice("必须命中核心方向",String(r.require_core),[["true","是"],["false","否"]]);
+  const language=choice("日报语言",pref.language,[["zh-CN","简体中文"],["en","English"]]);
+  const model=choice("服务商及模型",pref.model,Object.entries(data.models).map(([id,m])=>[id,m.provider+" · "+id]));
+  const limit=inputField("AI 分析上限（篇）",pref.papers,"number",1,5);
+  const hint=el("p","hint");
+  model.input.onchange=()=>{
+    const m=data.models[model.input.value];
+    hint.textContent=demo?"演示模式不会读取密钥或发出请求。":
+      (m.ready?"已检测到 ":"启动前请在本机设置 ")+m.env+"。密钥只从进程环境读取，普通日报不调用模型。";
+  };
+  model.input.onchange();
+  const grid=el("div","form-grid"),models=el("div","form-grid model-grid");
+  grid.append(days.field,max.field,top.field,threshold.field,core.field,language.field);
+  models.append(model.field,limit.field);
+  const result=el("p","form-status");
+  result.setAttribute("role","status");
+  const submit=button("保存研究设置","primary",async()=>{
+    const value={research:{topics:[...list.values()].map(fn=>fn()),categories:words(categories.input),
+      lookback_days:days.input.valueAsNumber,max_results:max.input.valueAsNumber,
+      top_k:top.input.valueAsNumber,min_score:threshold.input.valueAsNumber,
+      require_core:core.input.value==="true"},model:model.input.value,language:language.input.value,
+      papers:limit.input.valueAsNumber};
+    const topics=value.research.topics;
+    if(!topics.length||topics.some(t=>!t.name.trim()||!t.keywords.length||!(t.weight>0))) {
+      result.textContent="请为每个方向填写名称、关键词和正权重。";return;
+    }
+    if(value.research.top_k>value.research.max_results) {
+      result.textContent="推荐篇数不能超过采集上限。";return;
+    }
+    if(value.research.require_core&&!topics.some(t=>t.role==="core")) {
+      result.textContent="请至少设置一个核心方向。";return;
+    }
+    submit.disabled=true;
+    try {
+      const reply=await api("profile",{value,ticket:data.ticket});
+      data.ticket=reply.ticket;
+      data.profile=reply.profile||value;
+      data.firstRun=false;
+      if(page==="discover") renderDiscovery();
+      $("dialog").close();
+      $("settings").hidden=$("run").hidden=false;
+      workspace(continueToConfirm
+        ?"研究方向已保存。还没有发送任何请求，请先核对下面的采集范围。"
+        :"研究设置已保存，下一次采集生效。");
+      render();
+      if(continueToConfirm) confirmRun();
+    } catch(err) {result.textContent=err.message;}
+    finally {submit.disabled=false;}
+  });
+  const foot=el("div","sheet-foot");
+  function backToDraft() {
+    $("dialog").close();
+    rgOpenDirectionSetup(returnDraft);
+  }
+  if(returnDraft) foot.append(button("取消，返回简化设置","outline",backToDraft));
+  foot.append(result,submit);
+  if(returnDraft) editor.append(el("p","hint",
+    "这里是从上一步带入的草稿，尚未保存。可以补齐高级设置；取消会回到原草稿，不会改动设置或发出请求。"));
+  editor.append(el("p","hint","设置仅用于本地工作台，不改写 YAML。所有论文和笔记继续保留。"),
+    el("h3",null,"研究方向"),cards,button("＋ 新增方向","outline",()=>addTopic()),
+    el("h3",null,"检索与排序"),categories.field,grid,el("h3",null,"可选模型"),models,hint,foot);
+  modal("研究设置",editor);
+  if(returnDraft) {
+    $("close").onclick=backToDraft;
+    $("dialog").oncancel=event=>{
+      event.preventDefault();
+      backToDraft();
+    };
+  }
+}
+function workspace(message="") {
+  const banner=$("workspace");
+  const r=data.profile.research;
+  banner.hidden=false;
+  const preview=el("div","profile-preview");
+  preview.append(icon("layers"),el("span",null,r.topics.map(t=>t.name).join(" · ")));
+  banner.replaceChildren(preview,el("span",null,"近 "+r.lookback_days+" 天 · 最多推荐 "+r.top_k+" 篇"));
+  if(message) {
+    const info=el("div","feedback",message);
+    info.setAttribute("role","status");
+    banner.append(info);
+  }
+}
+function confirmRun() {
+  const pref=data.profile, r=pref.research, m=data.models[pref.model];
+  const box=el("div","run-options");
+  box.append(el("h2",null,"采集 arXiv 并生成日报"),
+    el("p",null,"将向 arXiv 发送以下关键词、分类和时间窗口。每次执行会创建新批次。"),
+    el("p","query-summary",r.topics.map(t=>t.keywords.join(" · ")).join(" / ")),
+    el("p",null,(r.categories.join(", ")||"全部分类")+" · 近 "+r.lookback_days+" 天 · 上限 "+r.max_results+" 篇"));
+  const confirm=el("input");
+  confirm.type="checkbox";
+  confirm.disabled=!m.ready||demo;
+  const modelLine=el("label","opt-in");
+  modelLine.append(confirm,el("strong",null,"同时生成 AI 分析 · "+pref.model));
+  const hint=el("p","hint","另向 "+m.provider+" 官方接口发送标题、摘要、研究兴趣和语言。最多 "+pref.papers+
+    " 篇，每篇输入预算 8,192、输出上限 1,500 tokens，不自动重试。可能产生费用。");
+  const aiState=el("p","feedback");
+  aiState.setAttribute("role","status");
+  const showAi=()=>{
+    aiState.textContent=confirm.checked
+      ?"AI 分析：已选择开启。只有继续确认后，才会向 "+m.provider+" 发送标题、摘要、研究兴趣和语言。"
+      :"AI 分析：关闭。本次只向 arXiv 发送检索请求，不调用模型。";
+  };
+  showAi();
+  const go=button("确认联网，生成普通日报","primary",async()=>{
+    const ai=confirm.checked;
+    const firstBatch=!batches.length;
+    $("dialog").close();
+    $("settings").disabled=$("run").disabled=true;
+    workspace("正在采集与生成日报… 请勿重复提交。");
+    try {
+      const response=await api("run",{ticket:data.ticket,confirm:ai?"arxiv+model":"arxiv"});
+      try {
+        sessionStorage.setItem("rg.latest",response.id);
+        sessionStorage.setItem("rg.latestFirst",firstBatch?"1":"0");
+      } catch {}
+      location.reload();
+    } catch(err) {
+      workspace(err.message+" 请刷新查看任务状态，再决定是否重试。");
+      const actions=el("div","recovery-actions");
+      actions.append(button("刷新查看状态","primary",()=>location.reload()));
+      $("workspace").append(actions);
+    }
+  });
+  confirm.onchange=()=>{
+    showAi();
+    go.textContent=confirm.checked?"确认发送并生成 AI 日报（可能付费）":"确认联网，生成普通日报";
+  };
+  go.disabled=demo;
+  box.append(modelLine,hint,aiState);
+  if(!m.ready) box.append(el("p","feedback",demo?"演示模式禁用联网采集和模型调用。":"未检测到 "+m.env+"，仍可生成普通日报。"));
+  box.append(go);
+  modal("本次运行确认",box);
+}
+function initDesk() {
+  const theme=$("theme");
+  function apply(on) {
+    document.documentElement.classList.toggle("dark",on);
+    theme.replaceChildren(icon(on?"sun":"moon",20));
+    theme.title=on?"切换为浅色模式":"切换为深色模式";
+    theme.setAttribute("aria-label",theme.title);
+  }
+  let dark=Boolean(data.dark);
+  if(!live) {try {dark=localStorage.getItem(storageKey+".dark")==="1";} catch {}}
+  apply(dark);
+  theme.onclick=async()=>{
+    const next=!document.documentElement.classList.contains("dark");
+    apply(next);
+    try {
+      if(live) await api("theme",{dark:next});
+      else localStorage.setItem(storageKey+".dark",next?"1":"0");
+    } catch {notice("本次主题更改未能保存。");}
+  };
+  if(!live) return;
+  document.querySelector("footer span:last-child").textContent=demo?"演示工作台 · 仅使用虚构数据":"本地工作台 · 仅确认后联网";
+  $("settings").onclick=()=>preferences();
+  $("startProfile").onclick=()=>rgOpenDirectionSetup();
+  $("startSample").onclick=rgOpenSample;
+  $("startProfile").disabled=data.busy;
+  $("startSample").disabled=data.busy;
+  $("run").onclick=confirmRun;
+  $("settings").hidden=$("run").hidden=Boolean(data.firstRun);
+  $("settings").disabled=$("run").disabled=data.busy;
+  if(data.firstRun) $("workspace").hidden=true;
+  else workspace(data.busy?"有任务正在运行，稍后刷新查看。":demo?"演示工作台 · 仅使用虚构论文，联网采集已关闭。":"");
+  try {
+    const id=sessionStorage.getItem("rg.latest");
+    const latest=id?batches.find(b=>b.id===id):null;
+    if(latest) {
+      const first=sessionStorage.getItem("rg.latestFirst")==="1";
+      sessionStorage.removeItem("rg.latest");
+      sessionStorage.removeItem("rg.latestFirst");
+      $("edition").value=id;
+      const outcome=rgPublishedReportOutcome(latest,Boolean(data.demo));
+      workspace(outcome.message);
+      const actions=el("div","recovery-actions");
+      if(outcome.read) actions.append(
+        button(first?"阅读第一份日报":"查看本次日报","primary",()=>{
+          $("edition").value=id;
+          switchPage("daily");
+        })
+      );
+      if(outcome.adjust) actions.append(button("调整研究方向","outline",()=>rgOpenDirectionSetup()));
+      if(outcome.retry) actions.append(button("重新查看确认","outline",confirmRun));
+      if(outcome.settings) actions.append(button("打开完整研究设置","outline",()=>preferences()));
+      $("workspace").append(actions);
+    }
+  } catch {}
+}
+
+"use strict";
+
+const SCHEDULE_STATE_LABELS={
+  enabled:"已启用",
+  disabled:"已停用",
+  not_installed:"未安装",
+  foreign:"同名任务不属于此配置",
+  query_failed:"无法查询系统任务计划程序",
+  unsupported:"此平台不支持 Windows 计划任务",
+  outdated:"旧版启动参数，需重新安装升级",
+  mismatch:"任务动作与归属校验不一致，未修改",
+  unknown:"无法确认任务状态",
+};
+const SCHEDULE_RESULT_LABELS={
+  success:"成功采集",
+  reused:"复用完整批次",
+  partial:"部分完成",
+  conflict:"冲突",
+  failed:"失败",
+  not_run:"未运行",
+  interrupted:"进程中断",
+  running:"运行中",
+};
+const SCHEDULE_TRIGGER_LABELS={
+  unknown:"触发来源未知",
+  scheduled:"正常计划触发",
+  missed:"错过计划后补执行",
+  retry:"失败重试",
+  manual:"手动运行",
+};
+const SCHEDULE_ERROR_LABELS={
+  rate_limited:"arXiv 请求频率受限",
+  network:"网络超时或连接失败",
+  remote_unavailable:"arXiv 暂时不可用",
+  collection_incomplete:"采集覆盖不完整",
+  truncated:"达到采集上限，结果被截断",
+  source_data:"返回数据异常",
+  collection_busy:"另一本地采集正在运行",
+  report_integrity:"本地日报完整性冲突",
+  configuration:"配置或查询无效",
+  local_io:"本地读写失败",
+  internal:"内部错误",
+  interrupted:"进程中断",
+};
+const SCHEDULE_COMMANDS=[
+  "终端预演：researchgraph schedule install --at HH:MM --dry-run",
+  "明确启用：researchgraph schedule install --at HH:MM --confirm",
+  "查看状态：researchgraph schedule status",
+  "停用：researchgraph schedule disable --confirm",
+  "启用：researchgraph schedule enable --confirm",
+  "移除：researchgraph schedule remove --confirm",
+];
+
+function scheduleShouldRender(live,demo,schedule) {
+  return Boolean(live&&!demo&&schedule);
+}
+
+function scheduleSummary(schedule) {
+  const state=schedule.state in SCHEDULE_STATE_LABELS?
+    SCHEDULE_STATE_LABELS[schedule.state]:"无法确认任务状态";
+  const at=typeof schedule.at==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.at)?
+    schedule.at+"（本地时间）":
+    schedule.state==="not_installed"?"尚未安装":"无法确认";
+  let next="无法确认";
+  if(schedule.state==="enabled") next=schedule.next_run||"无法确认（系统未返回下次运行时间）";
+  else if(schedule.state==="disabled") next="任务已停用";
+  else if(schedule.state==="not_installed") next="尚未安装";
+  const last=schedule.last;
+  let lastText, lastReason="";
+  if(last) {
+    lastText=(SCHEDULE_RESULT_LABELS[last.result]||"无法确认")+
+      " · 共 "+(Number.isInteger(last.attempts)?last.attempts:"未知")+" 次尝试 · "+
+      (SCHEDULE_TRIGGER_LABELS[last.trigger]||"触发来源未知");
+    if(last.recommended===null||last.recommended===undefined) lastText+=" · 推荐数量未知";
+    else lastText+=" · 推荐 "+last.recommended+" 篇";
+    if(last.error) lastReason=SCHEDULE_ERROR_LABELS[last.error]||"原因无法确认";
+  } else if(schedule.journal==="corrupt") {
+    lastText="本地执行记录损坏，无法确认上次结果";
+  } else {
+    lastText="尚无本工具记录的定时执行";
+  }
+  let failures;
+  if(schedule.journal==="corrupt") failures=["本地执行记录损坏，无法读取近期失败原因"];
+  else if(!Array.isArray(schedule.recent_failures)||!schedule.recent_failures.length)
+    failures=[schedule.journal==="missing"?
+      "尚无本地执行记录，无法确认近期失败":"近期无失败记录"];
+  else failures=schedule.recent_failures.map(item=>
+    (SCHEDULE_RESULT_LABELS[item.result]||"无法确认")+
+    (Number.isInteger(item.attempt)?" · 第 "+item.attempt+" 次尝试":"")+
+    " · "+(SCHEDULE_ERROR_LABELS[item.error]||"原因无法确认"));
+  return {
+    state,
+    rows:[
+      ["计划时刻（本地）",at],
+      ["下次计划时间",next],
+      ["上次执行结果",lastText],
+      ["上次失败原因",lastReason||"无"],
+    ],
+    failures,
+    commands:SCHEDULE_COMMANDS.slice(),
+    guidance:"应用内只展示状态，不会注册或启动系统任务。请在配置所在项目的终端先预演，再明确启用；自定义配置追加 --config。"+
+      (schedule.state==="outdated"?" 旧任务请重新执行带 --confirm 的安装以安全升级。":
+        schedule.state==="mismatch"?" 请在系统任务计划程序中人工核对，不要直接覆盖或删除。":""),
+    note:"计划使用 Windows 本地时间，采集和去重使用 UTC。登录、睡眠、关机或错过触发时间会影响实际运行，错过后最多补执行一次当前滚动采集。",
+  };
+}
+
+"use strict";
+
+function focusDemoHeading(id) {
+  const title=$(id);
+  title.focus({preventScroll:true});
+  title.scrollIntoView({block:"start"});
+}
+
+function publicOutcome(batch) {
+  const count=Array.isArray(batch.items)?batch.items.length:0;
+  const candidates=Number.isFinite(batch.candidates)?batch.candidates:null;
+  if(batch.incomplete===true||batch.collection_status==="incomplete")
+    return {type:"coverage",label:"数据覆盖不足",
+      text:"数据覆盖不足，结果可能不完整。"+(count?" 已推荐 "+count+" 篇。":"")};
+  if(batch.collection_status==="unknown")
+    return {type:"unknown",label:"覆盖状态未确认",
+      text:"覆盖状态未确认，无法判断本期是否真正检索无匹配。"};
+  if(candidates===0)
+    return {type:"no-match",label:"检索无匹配",text:"检索无匹配，本期推荐 0 篇。"};
+  if(count===0)
+    return {type:"no-recommendation",label:"有候选但无推荐",
+      text:"有候选但无推荐，本期推荐 0 篇。"};
+  return {type:"selected",label:"有推荐",text:"本期推荐 "+count+" 篇。"};
+}
+
+function setupDemoIntro() {
+  if(!demoHome) return;
+  const latest=batches[0];
+  const published=data.publicHub===true;
+  if(published) {
+    const column=data.publicColumn||{};
+    const name=typeof column.name==="string"&&column.name?column.name:"公开 arXiv 日报";
+    const source=typeof column.source==="string"&&column.source?column.source:"arXiv";
+    $("hubBadge").textContent=name;
+    $("hubScope").textContent="公开栏目《"+name+"》的数据来源："+source+"。当前页面只包含公开采集、筛选后的推荐记录；收藏与笔记保存在当前浏览器。";
+    $("hubDailyLabel").textContent="查看最新公开日报";
+    $("trendLibraryLabel").textContent="公开推荐库";
+    $("trendScopeLabel").textContent="只统计公开日报中已经入选推荐的论文，不代表整个学术界的研究热度。同一窗口内，同一关键词对应的同一基础论文 ID 只计一次。";
+    $("demoArchive").setAttribute("aria-label","选择公开日报日期");
+  }
+  $("demoHomeNav").hidden=false;
+  $("demoIntroDate").textContent=
+    (published?"最新日报日期：":"示例日期：")+latest.time.slice(0,10)+" UTC"+(published?"":"（虚构数据）");
+
+  function openDaily(index) {
+    $("edition").selectedIndex=index;
+    switchPage("daily");
+    focusDemoHeading("title");
+  }
+  for(const [buttonId,titleId] of [
+    ["demoJumpPapers","demoPapersTitle"],
+    ["demoJumpTrends","demoTrendsTitle"],
+    ["demoJumpArchive","demoArchiveTitle"]
+  ]) $(buttonId).onclick=()=>focusDemoHeading(titleId);
+
+  const outcome=published?publicOutcome(latest):null;
+  $("demoPaperCount").textContent=published?outcome.text:"本期推荐 "+latest.items.length+" 篇。";
+  const picks=latest.items.slice(0,3).map(paper=>{
+    const item=el("li","demo-item");
+    const actions=el("div","demo-intro-actions");
+    actions.append(button("查看入选理由","outline",()=>detail(paper)));
+    item.append(
+      button(paper.title,"paper",()=>detail(paper)),
+      actions,
+      el("p",null,paper.reason||"本条示例暂未提供推荐理由。")
+    );
+    return item;
+  });
+  $("demoPapers").replaceChildren(...picks);
+  if(!picks.length) $("demoPapers").append(
+    el("li","demo-item",published?outcome.label:"本期没有推荐论文。"));
+  $("demoOpenDaily").onclick=()=>openDaily(0);
+  $("demoOpenReason").disabled=!latest.items.length;
+  $("demoOpenReason").onclick=()=>{if(latest.items.length) detail(latest.items[0]);};
+
+  if(published) $("hubTrendScope").textContent="比较相邻两个七日窗口，只统计公开日报的推荐记录。";
+  const trend=trendComparison(batches,data.issues||[]);
+  const terms=(trend?.terms||[]).filter(term=>term.current.count>0).slice(0,3);
+  const counts=window=>window.days.filter(day=>day.status==="complete").length+"/"+window.days.length+" 天";
+  $("demoTrendCoverage").textContent=trend
+    ?"统计截至 "+trend.asOf+" UTC · 完整覆盖："+counts(trend.current)+"（本期），"+counts(trend.previous)+"（上期）"
+    :"还没有可比较的日报。";
+  $("demoTrends").replaceChildren(...terms.map(term=>{
+    const item=el("li","demo-item");
+    const count=side=>trendCountText(side.count,side.state,side.keywordState);
+    item.append(
+      el("strong",null,term.key),
+      el("p",null,"本期 "+count(term.current)+" · 上期 "+count(term.previous))
+    );
+    if(!term.comparable) item.append(el("small",null,"覆盖或统计口径不足，暂不判断变化。"));
+    else item.append(el("small",null,(term.dayEnded?"篇数变化 ":"快照篇数变化 ")+trendSigned(term.delta)));
+    return item;
+  }));
+  if(!terms.length) $("demoTrends").append(el("li","demo-item","暂无可展示的本期关键词。"));
+  $("demoOpenTrends").onclick=()=>{
+    switchPage("graph");
+    focusDemoHeading("trendTitle");
+  };
+  $("demoOpenGraph").onclick=()=>{
+    switchPage("graph");
+    focusDemoHeading("title");
+  };
+
+  const archive=$("demoArchive");
+  $("demoArchiveCount").textContent="共 "+batches.length+" 份"+(published?"公开":"示例")+"日报，按 UTC 日期浏览。";
+  batches.forEach((batch,index)=>{
+    archive.add(new Option(batch.time.slice(0,10)+" · 推荐 "+batch.items.length+" 篇",String(index)));
+  });
+  $("demoOpenArchive").onclick=()=>openDaily(Number(archive.value));
+
+  document.querySelector("footer span:last-child").textContent=published
+    ?"公开快照 · 收藏只在当前浏览器":"虚构示例 · 不读取本机资料 · 收藏只在当前浏览器";
+  if(published) {
+    $("help").onclick=()=>modal("使用说明",
+      el("h2",null,"公开科研日报"),
+      el("p",null,"本页使用公开 arXiv 日报导出。热点只反映本库推荐；覆盖不足时保留观察值，不给出确定变化。"),
+      el("p",null,"打开论文原文会前往 arXiv。收藏和笔记只在当前浏览器保存。"));
+    return;
+  }
+  $("help").onclick=()=>modal(
+    "使用说明",
+    el("h2",null,"这是虚构示例"),
+    el("p",null,"论文、作者、日期和推荐理由均为虚构。"),
+    el("p",null,"单文件页面不联网，不读取本机报告、配置、数据库或密钥。"),
+    el("p",null,"收藏、阅读状态和笔记只保存在当前浏览器和此文件位置。浏览器不允许本地存储时仍可浏览，但下次打开可能不会保留。")
+  );
+}
+
+"use strict";
+
+const RG_DIRECTIONS = [
+  {
+    name:"AI for Climate and Energy",
+    summary:"机器学习、气候科学、能源系统与碳排放的交叉方向。",
+    keywords:["machine learning for climate","renewable energy forecasting","carbon emissions modeling"],
+    recommended:10,
+  },
+  {
+    name:"Computational Biology and Health",
+    summary:"把计算方法用于基因组、医学影像与药物发现。",
+    keywords:["single-cell genomics","medical image analysis","machine learning for drug discovery"],
+    recommended:10,
+  },
+  {
+    name:"Computational Social Science",
+    summary:"用计算方法研究社会网络、信息传播与公共议题。",
+    keywords:["computational social science","social network analysis","misinformation detection"],
+    recommended:10,
+  },
+  {
+    name:"Human-Centered Computing",
+    summary:"关注人的体验：可访问性、学习技术与交互系统。",
+    keywords:["human computer interaction","accessible computing","learning technologies"],
+    recommended:10,
+  },
+  {
+    name:"",
+    summary:"完全自定义方向和英文检索词。",
+    keywords:[],
+    recommended:10,
+    custom:true,
+  },
+];
+
+let rgSample = null;
+let rgSampleBusy = false;
+let rgSampleRestore = null;
+let rgSampleOpen = false;
+
+function rgPublishedReportOutcome(batch,demo=false) {
+  const count=Array.isArray(batch.items)?batch.items.length:0;
+  if(demo) return {
+    message:"这是虚构演示日报，推荐 "+count+" 篇。它只用于体验阅读和推荐理由，不是真实采集结果。",
+    read:true,adjust:false,retry:false,settings:false,
+  };
+  if(batch.incomplete||batch.collection_status==="incomplete") return {
+    message:"本次日报已生成，推荐 "+count+" 篇，但采集结果不完整，可能遗漏了论文；推荐 0 篇不能证明确实没有匹配论文。请先查看日报中的覆盖提示，再决定调整方向或稍后重新确认采集。",
+    read:true,adjust:true,retry:true,settings:true,
+  };
+  if(batch.collection_status!=="complete") return {
+    message:"本次日报已生成，推荐 "+count+" 篇，但采集完整性无法确认。请先读取日报中的提示，再决定是否调整方向或稍后重新确认采集。",
+    read:true,adjust:true,retry:true,settings:true,
+  };
+  if(count===0) return {
+    message:"本次日报已生成，推荐 0 篇。这表示这份已发布的日报没有推荐论文，不等于没有查询；可以打开日报查看完整性提示，或调整研究方向后再次确认采集。",
+    read:true,adjust:true,retry:true,settings:true,
+  };
+  return {
+    message:"本次日报已生成，推荐 "+count+" 篇。请查看推荐结果和完整性提示。",
+    read:true,adjust:false,retry:false,settings:false,
+  };
+}
+
+function rgSimpleEditable(research) {
+  const topics=research?.topics||[];
+  if(topics.length!==1) return false;
+  const topic=topics[0];
+  return !(topic.match_all||[]).length && Number(topic.weight)===1 && topic.role==="core";
+}
+
+function rgReadDirectionDraft(name,terms,count) {
+  const seen=new Set(), keywords=[];
+  for(const word of words(terms)) {
+    const key=word.toLowerCase();
+    if(!seen.has(key)) {seen.add(key);keywords.push(word);}
+  }
+  return {
+    name:(typeof name==="string"?name:name.value).trim(),
+    keywords,
+    top_k:count.valueAsNumber,
+  };
+}
+
+function rgDraftProblem(draft) {
+  if(!draft.name) return {message:"请填写研究方向。",field:"name"};
+  if(!draft.keywords.length)
+    return {message:"请至少填写一个英文检索词，例如 machine learning for climate。",field:"terms"};
+  if(draft.keywords.some(word=>
+    word.length<2||word.length>80||!/^[A-Za-z0-9][A-Za-z0-9 ._+-]*$/.test(word)))
+    return {message:"检索词请使用 2–80 个英文字符，每行一个。",field:"terms"};
+  if(!Number.isInteger(draft.top_k)||draft.top_k<1||draft.top_k>100)
+    return {message:"推荐篇数请填写 1–100 之间的整数。",field:"count"};
+  return null;
+}
+
+function rgAdvancedProfileForDraft(draft,fresh,current,quickDefaults) {
+  const base=JSON.parse(JSON.stringify(fresh?quickDefaults:current));
+  if(!base.research) base.research={};
+  if(fresh) {
+    base.research.topics=[{
+      name:draft.name,keywords:[...draft.keywords],weight:1,role:"core",match_all:[],
+    }];
+  } else {
+    const topic=base.research.topics[0];
+    topic.name=draft.name;
+    topic.keywords=[...draft.keywords];
+  }
+  base.research.top_k=draft.top_k;
+  return base;
+}
+
+function rgOpenDirectionSetup(returnDraft=null) {
+  if (!live) return;
+  if (data.busy) {
+    notice("已有任务正在运行，请等它结束后再调整方向。");
+    return;
+  }
+  const fresh=Boolean(data.firstRun);
+  if(!fresh&&!rgSimpleEditable(data.profile.research)) {
+    notice("当前已有多个研究方向或复杂筛选设置，已打开完整研究设置，以免简化表单覆盖它们。");
+    preferences();
+    return;
+  }
+  const saved=fresh
+    ? {
+        name:RG_DIRECTIONS[0].name,
+        keywords:RG_DIRECTIONS[0].keywords,
+        top_k:RG_DIRECTIONS[0].recommended,
+      }
+    : {
+        name:data.profile.research.topics[0].name,
+        keywords:data.profile.research.topics[0].keywords,
+        top_k:data.profile.research.top_k,
+      };
+  const initial=returnDraft||saved;
+  let selected=fresh&&!returnDraft?RG_DIRECTIONS[0]:null;
+  const sheet = el("div", "onboarding-sheet");
+  sheet.append(el("p", "hint",
+    fresh
+      ?"先选一个示例方向，再改成你的方向。普通模式只设置研究方向、英文检索词和推荐篇数；"+
+        "分类、权重、回溯窗口、阈值和模型仍可在完整研究设置中调整。"
+      :"正在编辑已保存的研究方向。普通模式只修改这里明确改动的字段；"+
+        "分类、权重、回溯窗口、阈值和模型保持在高级设置中。"));
+  const examples = el("div", "direction-examples");
+  const name = inputField("研究方向", initial.name);
+  name.input.maxLength = 120;
+  const termLabel = el("label", "field");
+  termLabel.append(el("span", null, "英文检索词（每行一个，也可用逗号分隔）"));
+  const terms = el("textarea");
+  terms.setAttribute("aria-label", "英文检索词");
+  terms.placeholder = "例如：machine learning for climate\nrenewable energy forecasting";
+  terms.value = initial.keywords.join("\n");
+  termLabel.append(terms);
+  const count = inputField("推荐篇数", initial.top_k, "number", 1, 100);
+  count.input.max = String(
+    data.profile.research?.max_results > 0
+      ? Math.min(100, data.profile.research.max_results)
+      : 100
+  );
+  count.input.step = "1";
+  count.field.append(el("small", null, "先看少量论文，之后随时可以改。"));
+  const status = el("p", "form-status");
+  status.setAttribute("role", "status");
+  const choose = (item) => {
+    selected = item;
+    name.input.value = item.name;
+    terms.value = item.keywords.join("\n");
+    if (!item.custom) count.input.value = item.recommended;
+    for (const card of examples.querySelectorAll(".direction-choice"))
+      card.setAttribute("aria-pressed", String(card.dataset.direction === item.name));
+  };
+  if(fresh) {
+    RG_DIRECTIONS.forEach((item,index)=>{
+      const card=button("","direction-choice");
+      card.type="button";
+      card.dataset.direction=item.name;
+      card.setAttribute("aria-pressed",String(selected===item));
+      card.append(
+        el("strong",null,item.custom?"自定义方向":item.name),
+        el("small",null,item.summary)
+      );
+      card.onclick=()=>choose(item);
+      examples.append(card);
+    });
+  }
+  const save = button("保存方向并查看采集确认", "primary", async () => {
+    const draft=rgReadDirectionDraft(name.input,terms,count.input);
+    const problem=rgDraftProblem(draft);
+    const focus={name:name.input,terms,count:count.input};
+    if(problem) {status.textContent=problem.message;focus[problem.field].focus();return;}
+    save.disabled = true;
+    status.textContent = "正在保存研究方向…";
+    try {
+      const reply = await api("simple_profile", {
+        ticket:data.ticket,
+        name:draft.name,
+        keywords:draft.keywords,
+        top_k:draft.top_k,
+      });
+      data.ticket = reply.ticket;
+      data.profile = reply.profile;
+      data.firstRun = false;
+      $("dialog").close();
+      $("welcome").hidden = true;
+      $("workspace").hidden = false;
+      $("settings").hidden = $("run").hidden = false;
+      switchPage("all");
+      workspace("研究方向已保存。还没有发送任何请求，请先核对下面的采集范围。");
+      confirmRun();
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  const advanced = button("打开完整高级设置", "outline", () => {
+    const draft=rgReadDirectionDraft(name.input,terms,count.input);
+    const problem=rgDraftProblem(draft);
+    const focus={name:name.input,terms,count:count.input};
+    if(problem) {status.textContent=problem.message;focus[problem.field].focus();return;}
+    const baseProfile=rgAdvancedProfileForDraft(
+      draft,fresh,data.profile,data.quickDefaults
+    );
+    $("dialog").close();
+    preferences({baseProfile,returnDraft:draft,continueToConfirm:true});
+  });
+  const foot = el("div", "sheet-foot");
+  foot.append(status, advanced, save);
+  if(fresh) sheet.append(examples);
+  sheet.append(name.field, termLabel, count.field, foot);
+  modal("设置我的研究方向", sheet);
+  name.input.focus();
+}
+
+async function rgOpenSample() {
+  if (!live || rgSampleBusy) return;
+  rgSampleBusy = true;
+  $("startSample").disabled = true;
+  try {
+    rgSample = await api("sample");
+    rgShowSample(rgSample);
+  } catch (err) {
+    notice("无法载入虚构示例：" + err.message);
+  } finally {
+    rgSampleBusy = false;
+    if ($("startSample")) $("startSample").disabled = data.busy;
+  }
+}
+
+function rgShowSample(state) {
+  if (!state.batches?.length) {
+    notice("虚构示例暂时不可用，请返回后改用研究方向开始。");
+    return;
+  }
+  rgSampleRestore = {
+    heading:$("heading")?.hidden ?? document.querySelector(".heading").hidden,
+    notice:$("notice").hidden,
+  };
+  rgSampleOpen = true;
+  document.querySelector(".heading").hidden = true;
+  for (const id of ["workspace","welcome","overview","historyStatus","library","daily","discover","graph","settings","run","latest"])
+    $(id).hidden = true;
+  document.querySelector("header nav").hidden = true;
+  $("notice").hidden = true;
+  $("theme").disabled = true;
+  $("mode").textContent = "虚构示例 · 不写入";
+  $("mode").classList.add("demo");
+  const root = $("sampleView");
+  root.hidden = false;
+  root.replaceChildren();
+  const sorted = [...state.batches].sort((a, b) => b.time.localeCompare(a.time));
+  let batch = sorted[0];
+  const top = el("div", "sample-top");
+  const back = button("返回首次使用", "outline", rgCloseSample);
+  back.prepend(icon("arrow"));
+  back.style.flexDirection = "row-reverse";
+  top.append(el("span", "tag", "虚构示例 · 与真实资料隔离"), back);
+  const date = el("label", "field");
+  date.append(el("span", null, "选择示例日报日期"));
+  const edition = el("select");
+  edition.setAttribute("aria-label", "选择虚构示例日报");
+  for (const item of sorted)
+    edition.add(new Option(item.time.slice(0, 10) + " · " + item.items.length + " 篇虚构论文", item.id));
+  date.append(edition);
+  root.append(
+    top,
+    el("h2", null, "虚构示例日报"),
+    el("p", null,
+      "全部论文、作者、日期和推荐理由都是虚构内容。这里不读取真实设置、笔记或业务数据，也不会保存笔记、收藏或模型操作。"),
+    date
+  );
+  const grid = el("div", "sample-grid");
+  const list = el("div");
+  const listHeading = el("h3", null, "这一天的示例推荐");
+  const cards = el("div", "sample-list");
+  list.append(listHeading, cards);
+  const reason = el("section", "sample-reason");
+  reason.setAttribute("aria-live", "polite");
+  grid.append(list, reason);
+  root.append(grid);
+  const graph = el("section", "sample-graph");
+  root.append(graph);
+  const renderReason = (paper) => {
+    reason.replaceChildren();
+    const title = el("h3", null, paper.title);
+    title.tabIndex = -1;
+    const list = el("dl");
+    list.append(
+      el("dt", null, "推荐得分"), el("dd", null, Number(paper.score).toFixed(2)),
+      el("dt", null, "示例日期"), el("dd", null, batch.time.slice(0, 10)),
+      el("dt", null, "研究主题"), el("dd", null, paper.topics.join("、")),
+      el("dt", null, "推荐理由"), el("dd", null, paper.reason),
+      el("dt", null, "阅读提示"), el("dd", null, paper.relevance)
+    );
+    const keywords = el("div", "sample-keywords");
+    for (const word of paper.keywords || []) keywords.append(el("span", "tag", word));
+    reason.append(title, list, keywords, el("p", null, paper.abstract || ""));
+    title.focus();
+  };
+  const renderBatch = () => {
+    listHeading.textContent = batch.time.slice(0, 10) + " · 示例推荐 " + batch.items.length + " 篇";
+    cards.replaceChildren();
+    if (!batch.items.length) {
+      cards.append(el("p", "sample-empty", "这份示例日报没有推荐论文。可以切换日期查看其他虚构示例。"));
+      reason.replaceChildren(el("p", null, "这份示例日报没有可解释的推荐论文。"));
+    } else {
+      for (const paper of batch.items) {
+        const card = el("article", "sample-paper");
+        card.append(
+          el("strong", null, paper.title),
+          el("small", null, paper.authors.join(", ") + " · 得分 " + Number(paper.score).toFixed(2)),
+          el("small", null, paper.reason)
+        );
+        const show = button("查看推荐理由", "outline", () => renderReason(paper));
+        show.setAttribute("aria-label", "查看推荐理由：" + paper.title);
+        card.append(show);
+        cards.append(card);
+      }
+      renderReason(batch.items[0]);
+    }
+    graph.replaceChildren();
+    graph.append(
+      el("h3", null, "探索示例研究图谱"),
+      el("p", null,
+        "下面只根据这份虚构日报里的共享关键词与主题，列出论文之间的示例关联。它不是引用关系，也不代表真实学术界的热度。")
+    );
+    const graphList = el("ul");
+    for (const paper of batch.items.slice(0, 8)) {
+      const related = batch.items
+        .filter(other => other !== paper)
+        .map(other => {
+          const shared = [...new Set((paper.keywords || []).filter(word => (other.keywords || []).includes(word)))]
+            .concat((paper.topics || []).filter(topic => (other.topics || []).includes(topic)));
+          return {other, shared};
+        })
+        .filter(item => item.shared.length)
+        .slice(0, 3);
+      const item = el("li");
+      item.append(el("strong", null, paper.title));
+      item.append(el("span", null,
+        related.length ? " → " + related.map(value => value.other.title + "（" + value.shared.join("、") + "）").join("；")
+          : " · 这份示例中没有共享关键词的直接关联"));
+      graphList.append(item);
+    }
+    graph.append(graphList);
+  };
+  edition.onchange = () => {
+    batch = sorted[edition.selectedIndex];
+    renderBatch();
+  };
+  renderBatch();
+  back.focus();
+}
+
+function rgCloseSample() {
+  if (!rgSampleOpen) return;
+  rgSampleOpen = false;
+  const root = $("sampleView");
+  root.hidden = true;
+  root.replaceChildren();
+  document.querySelector(".heading").hidden = false;
+  document.querySelector("header nav").hidden = false;
+  $("notice").hidden = rgSampleRestore?.notice ?? true;
+  $("theme").disabled = false;
+  $("mode").textContent = data.demo ? "虚构演示" : "本地工作台";
+  $("mode").classList.toggle("demo", Boolean(data.demo));
+  $("settings").hidden = data.firstRun;
+  $("run").hidden = data.firstRun;
+  if (data.firstRun) {
+    $("workspace").hidden = true;
+  } else {
+    $("settings").hidden = $("run").hidden = false;
+    workspace("");
+  }
+  render();
+  if (data.firstRun && $("startSample")) $("startSample").focus();
+  else if ($("settings")) $("settings").focus();
+}
+
+"use strict";
+const $ = id => document.getElementById(id);
+const seed = JSON.parse($("payload").textContent);
+const live=Boolean(seed.studio);
+const data=live ? await connectStudio() : seed;
+const paths = {
+  moon:"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+  sun:"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+  sliders:"M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z",
+  run:"M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5",
+  graph:"M5 5h4v4H5zM16 3h4v4h-4zM10 16h4v4h-4zM9 7l7-2M7 9l5 7m6-9-6 9",
+  download:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  library:"M4 4v16M9 4v16M14 5l5 15M2 20h9",
+  bookmark:"M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
+  calendar:"M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2",
+  help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01",
+  book:"M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14",
+  arrow:"M4 12h16m-6-6 6 6-6 6",
+  layers:"m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
+  tag:"M3 3h9l9 9-9 9-9-9zM8 8h.1",
+  search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+  filter:"M3 6h18M6 12h12m-9 6h6",
+  sort:"M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4",
+  close:"m6 6 12 12M18 6 6 18",
+  file:"M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6",
+};
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function svg(tag, attrs) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key,value] of Object.entries(attrs)) e.setAttribute(key, value);
+  return e;
+}
+function icon(name, size=18) {
+  const node = svg("svg",{viewBox:"0 0 24 24",width:size,height:size,fill:"none",
+    stroke:"currentColor","stroke-width":1.8,"stroke-linejoin":"round","stroke-linecap":"round","aria-hidden":true});
+  node.append(svg("path",{d:paths[name]}));
+  return node;
+}
+document.querySelectorAll("[data-icon]").forEach(e=>e.append(icon(e.dataset.icon)));
+function button(label, cls, fn) {
+  const b = el("button",cls,label);
+  b.onclick = fn;
+  return b;
+}
+function notice(msg) {
+  $("notice").hidden = false;
+  $("notice").textContent += msg+" ";
+}
+const {batches, demo} = data;
+const publicHub=!live&&data.publicHub===true;
+const observations=batches.filter(b=>!b.archive_day&&b.report_integrity!=="invalid"&&
+  !b.ambiguous_intent&&!b.coverage_superseded);
+const library = new Map();
+for (const batch of batches) {
+  for (const p of batch.items) {
+    p.day = batch.time.slice(0,10);
+    if (!library.has(p.paper_id)) library.set(p.paper_id,p);
+  }
+}
+const papers = [...library.values()];
+const topics = [...new Set(papers.flatMap(p=>p.topics))];
+const storageKey = "researchgraph.saved."+data.key;
+let saved = new Set(), persistent = true;
+function storageError() {
+  if (persistent) notice("浏览器无法保存收藏，当前更改仅在本次打开期间有效。");
+  persistent = false;
+}
+try {
+  const value = live ? papers.filter(p=>data.reading[p.paper_id]?.saved).map(p=>p.paper_id)
+    : JSON.parse(localStorage.getItem(storageKey) || "[]");
+  if (!Array.isArray(value)) throw Error();
+  saved = new Set(value.filter(id=>typeof id==="string"));
+} catch {storageError();}
+if (data.skipped) notice("已跳过 "+data.skipped+" 份无效或无法读取的日报。");
+if (batches.some(b=>b.incomplete)) notice("部分日报不完整，请在科研日报中查看具体提示。");
+$("mode").textContent = demo ? "虚构演示" : live ? "本地工作台" : publicHub ? "公开日报" : "本地快照";
+$("mode").classList.toggle("demo",demo);
+$("total").textContent = papers.length;
+$("subjects").textContent = topics.length;
+$("editions").textContent = batches.length;
+for (const topic of topics) $("topic").add(new Option(topic,topic));
+for (const b of batches) {
+  $("edition").add(new Option((b.archive_day?"补采 "+b.archive_day+" · ":"")+b.time.slice(0,16).replace("T"," ")+" UTC  ·  "+b.id.slice(0,8),b.id));
+}
+function trend() {
+  if (!observations.length) { $("range").textContent="暂无日常采集"; return; }
+  const end = Date.parse(observations[0].time.slice(0,10));
+  const days = Array.from({length:7},(_,i)=>new Date(end-(6-i)*86400000).toISOString().slice(0,10));
+  const counts = days.map(day=>{
+    const hits = observations.filter(b=>b.time.startsWith(day));
+    return hits.length ? new Set(hits.flatMap(b=>b.items.map(p=>p.paper_id))).size : null;
+  });
+  $("range").textContent = "按日去重 · UTC";
+  const chart = svg("svg",{viewBox:"0 0 420 78",preserveAspectRatio:"none",role:"img",
+    "aria-label":days.map((d,i)=>d+" "+(counts[i]??"无日报")).join("，")});
+  const grad = svg("linearGradient",{id:"fade",x1:0,x2:0,y1:0,y2:1});
+  grad.append(svg("stop",{offset:0,"stop-color":"#40bd9d","stop-opacity":.32}),
+    svg("stop",{offset:1,"stop-color":"#40bd9d","stop-opacity":.02}));
+  chart.append(grad);
+  for (const y of [24,47,70]) chart.append(svg("path",{d:"M18 "+y+"h384",stroke:"#e1e9e7","stroke-dasharray":"4 4"}));
+  const labels = el("div","labels");
+  let prev = null;
+  counts.forEach((n,i)=>{
+    const x=18+i*64, y=70-48*n/Math.max(1,...counts);
+    const label=el("span",null,days[i].slice(5).replace("-","/"));
+    labels.append(label);
+    if (n!==null && prev) {
+      const line="M"+prev.x+" "+prev.y+"L"+x+" "+y;
+      chart.append(svg("path",{d:line+"V70H"+prev.x+"Z",fill:"url(#fade)"}),
+        svg("path",{d:line,stroke:"#078674","stroke-width":2.4,fill:"none"}));
+    }
+    prev = n===null ? null : {x,y};
+  });
+  counts.forEach((n,i)=>{
+    const x=18+i*64, y=70-48*n/Math.max(1,...counts);
+    if(n!==null) chart.append(svg("circle",{cx:x,cy:y,r:3.6,fill:"white",stroke:"#078674","stroke-width":2}));
+    const text=svg("text",{x,y:y-9,"text-anchor":"middle",fill:n===null?"#94a6a4":"#087462","font-size":12,"font-weight":600});
+    text.textContent = n??"–";
+    chart.append(text);
+  });
+  $("chart").append(chart,labels);
+}
+function showHistory() {
+  const root=$("historyStatus");
+  const asOf=demo&&batches.length?trendDate(batches[0].time):new Date().toISOString().slice(0,10);
+  const {days,latest,archived,other}=historyCoverage(batches,data.issues||[],asOf);
+  const count=n=>days.slice(0,n).filter(d=>d.state==="complete").length;
+  const status=days[0].state==="uncertain"?"今日数据需核对":
+    latest===asOf?"今日已采集":latest?"最近日常采集 "+latest:"暂无日常采集";
+  const title=el("div","spread");
+  title.append(el("strong",null,"采集记录 · "+(demo?"虚构演示":status)),
+    el("span",null,"截至 "+asOf+" UTC"));
+  const meters=el("div","history-meters");
+  for(const n of [14,60]) {
+    const item=el("div"),meter=el("progress");
+    meter.max=n;meter.value=count(n);
+    meter.setAttribute("aria-label","近 "+n+" 天采集完整天数");
+    item.append(el("span",null,"近 "+n+" 天 · 完整 "+count(n)+"/"+n+" 天"),meter);
+    meters.append(item);
+  }
+  const info=el("details");
+  info.append(el("summary",null,"查看缺口与补采记录 · 历史补采 "+archived+" 份"),
+    el("p",null,"按本地日报计算，包含当天。只统计正常滚动采集，不能据此确认定时任务已开启、自然日已结束或两期可比。"));
+  for(const [type,label] of [["missing","无日报"],["uncertain","采集不全或口径不明"]]) {
+    const list=days.filter(d=>d.state===type).map(d=>d.date);
+    info.append(el("p",null,label+" · "+(list.join("、")||"无")));
+  }
+  if(other) info.append(el("p",null,"其他时间范围或元数据不足的日报 "+other+" 份。"));
+  for(const batch of batches.filter(b=>b.archive_day)) {
+    info.append(button("投稿日 "+batch.archive_day+" · "+batch.items.length+" 篇推荐 · "+
+      (batch.collection_status==="complete"?"完整":"覆盖不足"),"outline",()=>{
+      $("edition").value=batch.id;switchPage("daily");
+    }));
+  }
+  root.append(title,meters);
+  if(latest&&days[0].state==="uncertain")
+    root.append(el("p",null,"最近日常采集 "+latest+" · 请检查采集覆盖和日报文件。"));
+  root.append(info);
+  if(scheduleShouldRender(live,demo,data.schedule)) {
+    const summary=scheduleSummary(data.schedule),box=el("div","schedule-status");
+    box.append(el("strong",null,"每日自动采集 · "+summary.state));
+    for(const [label,value] of summary.rows) box.append(el("p",null,label+"："+value));
+    const failures=el("ul");
+    for(const reason of summary.failures) failures.append(el("li",null,reason));
+    box.append(el("p",null,"近期失败原因："),failures,el("p",null,summary.guidance),
+      el("pre",null,summary.commands.join("\n")),el("p",null,summary.note));
+    root.append(box);
+  }
+}
+showHistory();
+trend();
+evolutionOpen=!live&&seed.view==="evolution";
+const demoHome=!live&&(Boolean(seed.demoIntro)||publicHub)&&batches.length>0;
+let page=demoHome?"home":evolutionOpen?"discover":!live&&["graph","discover"].includes(seed.view)?seed.view:"all", index=0, exactTerm="";
+const size=10;
+function modal(title,...children) {
+  $("dialogTitle").textContent = title;
+  $("details").replaceChildren(...children);
+  $("close").onclick=()=>$("dialog").close();
+  $("dialog").oncancel=null;
+  $("dialog").showModal();
+  $("dialog").scrollTop=0;
+}
+$("close").onclick=()=>$("dialog").close();
+$("help").onclick=()=>modal("使用说明",
+  el("h2",null,"本地论文库"),
+  el("p",null,"按最新收录批次合并相同 arXiv 编号。搜索涵盖标题、作者、主题、评分理由和已载入的摘要。导出清单包含当前筛选的所有页。趋势按每天的推荐论文去重，短横线表示当天没有日报。"),
+  el("h3",null,"更新数据"),
+  el("p",null,"在你的项目配置所在目录运行以下命令，再打开生成的页面。虚构演示不会混入真实数据。"),
+  el("code",null,live?"researchgraph studio --open":"researchgraph dashboard --open"),
+  el("p",null,live?"在研究设置中管理方向与模型。确认采集后才会发送检索请求。每次运行默认关闭模型分析。":"若有配套数据库，可添加 --with-abstracts。研究图谱按共同关键词数、共同主题数和得分选出最多 6 篇关联论文。点击热点词即可筛选。"),
+  el("h3",null,"研究图谱"),
+  el("p",null,"选择中心论文或从论文详情进入。可按相似内容或同名作者浏览，点击署名、主题和关键词查找其他论文。图谱 JSON 包含全库标题、署名、研究主题和匹配词，分享前请检查隐私。"),
+  el("h3",null,"收藏与隐私"),
+  el("p",null,live?"笔记、收藏与偏好保存在项目 data 目录。请勿分享工作台链接。只有确认采集或点击外部链接才会联网。":"收藏仅保存于当前浏览器和文件位置。移动文件、清除浏览数据或使用隐私窗口可能丢失收藏。网页包含本地研究内容，请勿公开上传。点击论文详情中的原文链接才会访问 arXiv。"));
+function detail(p) {
+  const nodes=[el("h2",null,p.title),el("p",null,p.authors.join(", ")),
+    el("p",null,p.paper_id+(p.version_no?" v"+p.version_no:"")+" · "+p.day+" 收录"),
+    el("h3",null,"入选理由"),
+    el("p",null,"推荐得分  "+p.score.toFixed(4)),el("p",null,p.reason)];
+  const explore=button("在图谱中查看最新收录版本","outline open-graph",()=>refocusGraph(p.paper_id));
+  explore.prepend(icon("graph"));
+  if (p.url) {
+    const a=el("a",null,"在 arXiv 阅读原文 ↗");
+    a.href=p.url; a.target="_blank"; a.rel="noreferrer noopener";
+    nodes.push(a);
+  }
+  nodes.push(explore);
+  if (p.relevance) nodes.push(el("h3",null,"主题关联"), el("p",null,p.relevance));
+  nodes.push(readingEditor(p),...analysisNodes(p));
+  if (p.questions.length) nodes.push(el("h3",null,"阅读问题"),...p.questions.map(q=>el("p",null,q)));
+  modal("论文详情",...nodes);
+}
+async function save(p,b) {
+  const id = p.paper_id;
+  if(live) {
+    b.disabled=true;
+    try { await storeReading(id,{saved:!saved.has(id)}); }
+    catch (err) {notice(err.message);return;}
+    finally {b.disabled=false;}
+  }
+  if (saved.has(id)) saved.delete(id); else saved.add(id);
+  if (!live && persistent) {
+    try {localStorage.setItem(storageKey,JSON.stringify([...saved]));} catch {storageError();}
+  }
+  if (page==="saved") render();
+  else {setSave(b,p);updateCount();}
+}
+function setSave(b,p) {
+  const on=saved.has(p.paper_id);
+  b.setAttribute("aria-pressed",String(on));
+  b.title=on?"取消收藏":"添加收藏";
+  b.setAttribute("aria-label",b.title+" "+p.title);
+}
+function updateCount() {
+  $("savedCount").textContent=papers.filter(p=>saved.has(p.paper_id)).length;
+}
+function row(p) {
+  const r=el("article","row");
+  const tile=el("div","tile tone"+(topics.indexOf(p.topics[0])%4));
+  tile.append(icon("file",27));
+  const info=el("div","info"), meta=el("div","meta"), tags=el("div","tags");
+  const authors = p.authors.slice(0,3).join(", ")+(p.authors.length>3?" 等":"");
+  for(const part of [authors,p.day+" 收录",demo?"虚构样例":"arXiv "+p.paper_id]) {
+    if(part) meta.append(el("span",null,part));
+  }
+  for(const t of p.topics) tags.append(el("span","tag",t));
+  const entry=readingEntry(p.paper_id);
+  if(entry.status!=="unread") tags.append(el("span","tag active-status",entry.status==="read"?"已读":"在读"));
+  if(entry.note) tags.append(el("span","tag notes-tag","有笔记"));
+  if(p.claims.length) tags.append(el("span","tag ai","AI 引文 · "+p.claims.length+" 条"));
+  if(p.abstract) tags.append(el("span","tag local","含摘要"));
+  info.append(button(p.title,"paper",()=>detail(p)),meta,tags);
+  const score=el("div","score",p.score.toFixed(2));
+  score.append(el("small",null,"相关度"));
+  const star=button("","square save",()=>save(p,star));
+  star.append(icon("bookmark",21));
+  setSave(star,p);
+  r.append(tile,info,score,star);
+  return r;
+}
+function daily() {
+  const batch = batches[$("edition").selectedIndex];
+  $("edition").disabled=!batch;
+  if (!batch) return $("brief").replaceChildren(el("div","empty","还没有可预览的日报。"));
+  const head=el("div","briefHead");
+  head.append(el("h2",null,batch.time.slice(0,10)+" · 科研日报"),
+    el("p",null,"候选 "+batch.candidates+" 篇  ·  推荐 "+batch.items.length+" 篇  ·  "+(batch.incomplete?"结果不完整":"结果完整")),
+    el("p",null,"批次 "+batch.id));
+  if(publicHub) {
+    const outcome=publicOutcome(batch);
+    head.append(el("p",outcome.type==="selected"?"hint":"warning",outcome.text));
+  }
+  if(batch.archive_day) head.append(el("p",null,"历史补采 · UTC 投稿日 "+batch.archive_day+"，不计入日常趋势。"));
+  for(const w of batch.warnings) head.append(el("div","warning",w));
+  $("brief").replaceChildren(head,...batch.items.map(row));
+  if(!batch.items.length) $("brief").append(el("div","empty","本批次无推荐论文。"));
+}
+function clearFilters() {
+  exactTerm="";
+  $("progress").value="";
+  $("topic").value=""; $("search").value=""; index=0; render();
+}
+function render() {
+  updateCount();
+  const titles={home:"科研日报与热点",all:"论文库",saved:"我的收藏",daily:"科研日报",graph:"研究图谱",discover:"新词发现"};
+  $("title").textContent=titles[page];
+  document.title=(page==="home"&&demo?"虚构示例 · ":"")+titles[page]+" · ResearchGraph AI";
+  $("demoIntro").hidden=page!=="home";
+  $("pageHeading").hidden=page==="home";
+  for(const b of document.querySelectorAll("[data-page]")) {
+    if (b.dataset.page===page) b.setAttribute("aria-current","page");
+    else b.removeAttribute("aria-current");
+  }
+  const welcome=live&&!batches.length&&data.firstRun&&page==="all";
+  $("welcome").hidden=!welcome;
+  $("historyStatus").hidden=page!=="all"||welcome;
+  $("overview").hidden=page!=="all" || !batches.length;
+  $("discover").hidden=page!=="discover";
+  $("graph").hidden=page!=="graph";
+  $("library").hidden=welcome||(page!=="all"&&page!=="saved");
+  $("daily").hidden=page!=="daily";
+  $("latest").hidden=live||page==="daily"||!batches.length;
+  $("subtitle").textContent=page==="daily"?"按批次查看推荐清单，时间以 UTC 为准。":
+    page==="saved"?(live?"收藏保存在本地工作台中。":"收藏保存在这个浏览器中。"):
+    batches.length?"最近收录于 "+batches[0].time.slice(0,10)+"  ·  相同论文仅展示最近一次推荐":
+    "当前目录暂无日报。";
+  if(welcome||page==="home") return;
+  if(page==="daily") return daily();
+  if(page==="discover") {
+    $("subtitle").textContent="跟踪推荐库中的研究方向，发现新词并核对相关论文。";
+    return renderDiscovery();
+  }
+  if(page==="graph") {
+    $("subtitle").textContent="浏览个人推荐库的论文关系与关键词变化；不代表整个学术界的研究热度。连线不代表引用关系。";
+    return researchGraph();
+  }
+  const q=$("search").value.trim().toLowerCase(), topic=$("topic").value;
+  const progress=$("progress").value;
+  const result=papers.filter(p=>matchesProgress(p,progress)&&(page==="all"||saved.has(p.paper_id))&&(!topic||p.topics.includes(topic))&&
+    (exactTerm?p.keywords.includes(exactTerm):
+    [p.title,p.paper_id,p.reason,p.abstract,readingEntry(p.paper_id).note,...p.authors,...p.topics,...p.keywords]
+      .join(" ").toLowerCase().includes(q)));
+  if($("order").value==="score") result.sort((a,b)=>b.score-a.score);
+  if($("order").value==="title") result.sort((a,b)=>a.title.localeCompare(b.title));
+  $("count").textContent=(q||topic||progress?"筛选结果":page==="saved"?"已收藏":"全部论文")+" · "+result.length;
+  $("clear").hidden=!(q||topic||progress);
+  $("export").disabled=!result.length;
+  $("export").title="导出全部 "+result.length+" 篇筛选结果为 CSV";
+  $("export").onclick=()=>downloadList(result);
+  const pages=Math.ceil(result.length/size);
+  index=Math.max(0,Math.min(index,pages-1));
+  $("rows").replaceChildren(...result.slice(index*size,(index+1)*size).map(row));
+  if (!result.length) {
+    const empty=el("div","empty");
+    empty.append(el("p",null,q||topic||progress?"没有找到符合条件的论文。":page==="saved"?
+      "点击论文右侧的书签即可收藏。":batches.length?"现有日报暂无推荐论文。":
+      live?"先在「研究设置」选好研究方向，再点「采集与日报」获取论文。":
+      "请在已有日报的项目目录重新生成页面，或使用 researchgraph dashboard --demo --open 体验虚构示例。"));
+    if(q||topic||progress) empty.append(button("清除筛选",null,clearFilters));
+    else if(page==="saved") empty.append(button("浏览论文库",null,()=>switchPage("all")));
+    $("rows").append(empty);
+  }
+  $("pages").replaceChildren();
+  if(pages>1) {
+    const move=step=>{index+=step;render();$("count").scrollIntoView({block:"start"});};
+    const prev=button("上一页",null,()=>move(-1)), next=button("下一页",null,()=>move(1));
+    prev.disabled=index===0;next.disabled=index===pages-1;
+    $("pages").append(prev,el("span",null,(index+1)+" / "+pages),next);
+  }
+}
+function switchPage(view) {
+  page=view;
+  clearFilters();
+}
+for (const b of document.querySelectorAll("[data-page]")) b.onclick=()=>{
+  switchPage(b.dataset.page);
+  if(b.dataset.page==="home") focusDemoHeading("demoIntroTitle");
+};
+$("latest").onclick=()=>{$("edition").selectedIndex=0;switchPage("daily");};
+$("edition").onchange=daily;
+$("clear").onclick=clearFilters;
+$("search").oninput=()=>{exactTerm="";index=0;render();};
+$("progress").onchange=$("topic").onchange=$("order").onchange=()=>{index=0;render();};
+setupDemoIntro();
+initDesk();
+render();
+
+})().catch(()=>{const notice=document.getElementById('notice');notice.hidden=false;notice.textContent='无法载入工作台，请重新打开启动链接。';});</script>
+</body></html>
